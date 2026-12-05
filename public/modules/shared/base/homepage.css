@@ -1748,3 +1748,67 @@ body { min-height: 100vh; min-height: 100dvh; }
     .menu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
     .menu-panel { padding-left: 18px; padding-right: 14px; }
 }
+
+
+/* =============================================
+   MENU TABS (Sushi / Pick & Pair)
+   ============================================= */
+.menu-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+    flex-shrink: 0;
+}
+.menu-tab {
+    appearance: none;
+    border: 1.5px solid var(--gold-100);
+    background: transparent;
+    color: var(--green-100);
+    font: 600 clamp(12px, 0.95vw, 15px) 'Poppins', sans-serif;
+    padding: 6px 18px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.18s ease, color 0.18s ease, transform 0.12s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+.menu-tab:active { transform: scale(0.96); }
+.menu-tab--active {
+    background: var(--green-100);
+    color: var(--cream);
+    border-color: var(--green-100);
+}
+
+.menu-empty { grid-column: 1 / -1; color: var(--green-100); opacity: .7; padding: 16px 4px; }
+
+@media (max-width: 760px) {
+    .menu-tab { padding: 5px 15px; }
+}
+
+
+/* =============================================
+   SPLIT PAYMENT (cash + GCash)
+   ============================================= */
+.split-wrap {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    flex-shrink: 0;
+}
+.split-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.split-field label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--green-100);
+}
+.split-field .amount-input { width: 100%; }
+.split-hint {
+    grid-column: 1 / -1;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--gold-100);
+    min-height: 0;
+}
+.split-hint:empty { display: none; }
+
+/* Three payment buttons: Cash / Gcash / Split */
+.payment-methods { grid-template-columns: repeat(3, 1fr) !important; }

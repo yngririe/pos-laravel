@@ -78,12 +78,12 @@ class OrderController extends Controller
         } elseif ($orderType === 'pick-up' && $beeper !== null && ($beeper < 1 || $beeper > 16)) {
             return $this->fail('Beeper number must be between 1 and 16.');
         }
-        if (!in_array($data['payment_method'] ?? null, ['cash', 'gcash'], true)) {
+        if (!in_array($data['payment_method'] ?? null, ['cash', 'gcash', 'split'], true)) {
             return $this->fail('Invalid payment method.');
         }
 
-
-        if (!isset($data['amount_paid']) || !is_numeric($data['amount_paid'])) {
+        if (($data['payment_method'] ?? null) !== 'split'
+            && (!isset($data['amount_paid']) || !is_numeric($data['amount_paid']))) {
             return $this->fail('Missing or invalid amount paid.');
         }
 
@@ -99,14 +99,24 @@ class OrderController extends Controller
         [$itemRows, $subtotal, $discount, $total] =
          $this->calculateTotals($priced, $discountType, $orderType);
         $orderType = $this->effectiveOrderType($orderType, $itemRows);
-        $amountPaid = (float) $data['amount_paid'];
-        if (($data['payment_method'] ?? null) === 'cash' && $amountPaid < $total) {
-            return $this->fail('Amount paid must be equal to or greater than the total.');
+        $cashAmount = $gcashAmount = null;
+        if (($data['payment_method'] ?? null) === 'split') {
+            [$splitError, $cashAmount, $gcashAmount] = $this->splitAmounts($data, $total);
+            if ($splitError !== null) {
+                return $this->fail($splitError);
+            }
+            $amountPaid   = $cashAmount + $gcashAmount;
+            $changeAmount = $cashAmount - ($total - $gcashAmount);
+        } else {
+            $amountPaid = (float) $data['amount_paid'];
+            if (($data['payment_method'] ?? null) === 'cash' && $amountPaid < $total) {
+                return $this->fail('Amount paid must be equal to or greater than the total.');
+            }
+            if (($data['payment_method'] ?? null) === 'gcash') {
+                $amountPaid = $total;
+            }
+            $changeAmount = ($data['payment_method'] ?? null) === 'cash' ? max(0, $amountPaid - $total) : 0;
         }
-        if (($data['payment_method'] ?? null) === 'gcash') {
-            $amountPaid = $total;
-        }
-        $changeAmount = ($data['payment_method'] ?? null) === 'cash' ? max(0, $amountPaid - $total) : 0;
 
         if ($beeper !== null) {
             $beeperInUse = Order::where('beeper_number', $beeper)
@@ -119,7 +129,7 @@ class OrderController extends Controller
         }
 
         try {
-            $order = DB::transaction(function () use ($data, $orderType, $branch_id, $beeper, $customerName, $pickupTime, $notes, $itemRows, $subtotal, $discount, $total, $amountPaid, $changeAmount) {
+            $order = DB::transaction(function () use ($data, $orderType, $branch_id, $beeper, $customerName, $pickupTime, $notes, $itemRows, $subtotal, $discount, $total, $amountPaid, $changeAmount, $cashAmount, $gcashAmount) {
                 $order = Order::create([
                     'branch_id'       => $branch_id,
                     'created_by_user_id' => Auth::id(),
@@ -130,6 +140,8 @@ class OrderController extends Controller
                     'order_type'      => $orderType,
                     'payment_method'  => $data['payment_method'],
                     'amount_paid'     => $amountPaid,
+                    'cash_amount'     => $cashAmount,
+                    'gcash_amount'    => $gcashAmount,
                     'gcash_reference' => null,
                     'subtotal'        => $subtotal,
                     'discount'        => $discount,
@@ -186,7 +198,7 @@ class OrderController extends Controller
         } elseif ($orderType === 'pick-up' && $beeper !== null && ($beeper < 1 || $beeper > 16)) {
             return $this->fail('Beeper number must be between 1 and 16.');
         }
-        if (!in_array($data['payment_method'] ?? null, ['cash', 'gcash'], true)) {
+        if (!in_array($data['payment_method'] ?? null, ['cash', 'gcash', 'split'], true)) {
             return $this->fail('Invalid payment method.');
         }
         $discountType = (string) ($data['discount_type'] ?? 'none');
@@ -222,14 +234,23 @@ class OrderController extends Controller
         [$itemRows, $subtotal, $discount, $total] =
          $this->calculateTotals($priced, $discountType, $orderType);
         $orderType = $this->effectiveOrderType($orderType, $itemRows);
-        $amountPaid = ($data['payment_method'] ?? null) === 'gcash'
-            ? $total
-            : max((float) ($data['amount_paid'] ?? $total), $total);
+        $cashAmount = $gcashAmount = null;
+        if (($data['payment_method'] ?? null) === 'split') {
+            [$splitError, $cashAmount, $gcashAmount] = $this->splitAmounts($data, $total);
+            if ($splitError !== null) {
+                return $this->fail($splitError);
+            }
+            $amountPaid = $cashAmount + $gcashAmount;
+        } else {
+            $amountPaid = ($data['payment_method'] ?? null) === 'gcash'
+                ? $total
+                : max((float) ($data['amount_paid'] ?? $total), $total);
+        }
 
         $diff = $total - (float) $order->total;
 
         try {
-            DB::transaction(function () use ($order, $data, $orderType, $beeper, $customerName, $pickupTime, $notes, $itemRows, $subtotal, $discount, $total, $amountPaid, $diff) {
+            DB::transaction(function () use ($order, $data, $orderType, $beeper, $customerName, $pickupTime, $notes, $itemRows, $subtotal, $discount, $total, $amountPaid, $diff, $cashAmount, $gcashAmount) {
                 $order->update([
                     'beeper_number'      => $beeper,
                     'customer_name'      => $customerName,
@@ -238,6 +259,11 @@ class OrderController extends Controller
                     'order_type'         => $orderType,
                     'payment_method'     => $data['payment_method'],
                     'amount_paid'        => $amountPaid,
+                    'cash_amount'        => $cashAmount,
+                    'gcash_amount'       => $gcashAmount,
+                    'change_amount'      => ($data['payment_method'] ?? null) === 'split'
+                        ? $cashAmount - ($total - $gcashAmount)
+                        : max(0, $amountPaid - $total),
                     'subtotal'           => $subtotal,
                     'discount'           => $discount,
                     'total'              => $total,
@@ -360,7 +386,15 @@ class OrderController extends Controller
                 $itemType = (string) ($item['order_type'] ?? $orderType);
                 if (!in_array($itemType, ['dine-in', 'take-out'], true)) return null;
             }
+            [$d20, $d10] = Pos::fixedDiscounts([
+                'price' => $menuItem->price,
+                'category' => $menuItem->category,
+                'discounted_price_20' => $menuItem->discounted_price_20,
+                'discounted_price_10' => $menuItem->discounted_price_10,
+            ]);
             $priced[] = [
+                'd20' => $d20,
+                'd10' => $d10,
                 'menu_item_id' => $menuItem->id,
                 'name' => $menuItem->name,
                 'price' => (float) $menuItem->price,
@@ -378,11 +412,18 @@ class OrderController extends Controller
             $items
         )));
 
-        $lowest = empty($items) ? 0 : min(array_column($items, 'price'));
+        // The discount applies once, to the first lowest-priced item (same rule as the POS screens).
+        $lowestItem = null;
+        foreach ($items as $it) {
+            if ($lowestItem === null || $it['price'] < $lowestItem['price']) {
+                $lowestItem = $it;
+            }
+        }
+        $lowest = $lowestItem['price'] ?? 0;
 
         $discount = match ($discountType) {
-            '20' => (int) round($lowest * 0.20),
-            '10' => (int) round($lowest * 0.10),
+            '20' => $lowestItem['d20'] ?? (int) round($lowest * 0.20),
+            '10' => $lowestItem['d10'] ?? (int) round($lowest * 0.10),
             'minus10' => (int) min(10, $lowest),
             default => 0,
         };
@@ -404,6 +445,33 @@ class OrderController extends Controller
         }
         $types = array_unique(array_column($items, 'order_type'));
         return count($types) === 1 ? $types[0] : $orderType;
+    }
+
+    /**
+     * Validate a split payment. The cashier types the cash handed over and the
+     * amount sent via GCash; change comes out of the cash side only.
+     * Returns [error|null, cash, gcash].
+     */
+    private function splitAmounts(array $data, float $total): array
+    {
+        $cash  = $data['cash_amount']  ?? null;
+        $gcash = $data['gcash_amount'] ?? null;
+        if (!is_numeric($cash) || !is_numeric($gcash)) {
+            return ['Enter both the cash and GCash amounts.', 0, 0];
+        }
+        $cash  = round((float) $cash, 2);
+        $gcash = round((float) $gcash, 2);
+
+        if ($cash <= 0 || $gcash <= 0) {
+            return ['A split payment needs both a cash and a GCash amount.', 0, 0];
+        }
+        if ($gcash >= $total) {
+            return ['GCash amount must be less than the total. Use GCash payment instead.', 0, 0];
+        }
+        if ($cash + $gcash < $total) {
+            return ['Cash + GCash must be equal to or greater than the total.', 0, 0];
+        }
+        return [null, $cash, $gcash];
     }
 
     private function fail(string $message): JsonResponse

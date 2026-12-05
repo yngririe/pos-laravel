@@ -72,8 +72,11 @@ class Pos
         $items = array_map(function ($row) {
             // DECIMAL arrives as "229.00"; cast so it matches the DISCOUNT_MAP keys.
             $row['price'] = (int) round($row['price']);
+            // Fixed 20% / 10% discount amounts (null = use the normal percentage rule).
+            [$row['d20'], $row['d10']] = self::fixedDiscounts($row);
+            unset($row['discounted_price_20'], $row['discounted_price_10']);
             return $row;
-        }, self::all('SELECT id, name, price, category, image FROM menu_items WHERE is_active = 1 ORDER BY price DESC, name ASC'));
+        }, self::all('SELECT id, name, price, category, image, discounted_price_20, discounted_price_10 FROM menu_items WHERE is_active = 1 ORDER BY price DESC, name ASC'));
 
         $discountMap = [];
         foreach (self::all('SELECT price, discounted_price FROM menu_items WHERE is_active = 1 AND discounted_price IS NOT NULL') as $row) {
@@ -81,6 +84,25 @@ class Pos
         }
 
         return [$items, $discountMap];
+    }
+
+    /**
+     * Fixed discount amounts [20%, 10%] for a menu row, from its printed discounted prices.
+     * Both null  -> the normal percentage rule applies.
+     * Pick & Pair platters with no printed discounted price get 0 (no promo).
+     */
+    public static function fixedDiscounts(array $row): array
+    {
+        $price = (float) $row['price'];
+        $d20 = isset($row['discounted_price_20']) ? max(0, (int) round($price - (float) $row['discounted_price_20'])) : null;
+        $d10 = isset($row['discounted_price_10']) ? max(0, (int) round($price - (float) $row['discounted_price_10'])) : null;
+
+        $isPair = preg_replace('/[^a-z]/', '', strtolower((string) ($row['category'] ?? ''))) === 'pickpair';
+        if ($isPair) {
+            $d20 ??= 0;
+            $d10 ??= 0;
+        }
+        return [$d20, $d10];
     }
 
     // ── PDO-style query helpers (keep the legacy templates' array syntax) ──

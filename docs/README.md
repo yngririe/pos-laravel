@@ -34,6 +34,7 @@ Each spec states its status and points at the code. A `Planned` label means the 
 Logs live in [`logs/`](logs/) as `PROGRESS-YYYY-MM-DD.md` (Asia/Manila date). Append an entry for every code change in the same work session.
 
 - [27 November 2026](logs/PROGRESS-2026-11-27.md) — repository restructure to the Vendo layout, documentation set created.
+- [6 December 2026](logs/PROGRESS-2026-12-06.md) — Settings page redesign, per-branch receipt settings.
 
 ## Status vocabulary
 

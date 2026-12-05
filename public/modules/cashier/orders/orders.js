@@ -281,6 +281,10 @@
     const epmPaymentInput = document.getElementById('epm-payment');
     const epmAmountWrap   = document.getElementById('epm-amount-wrap');
     const epmAmountInput  = document.getElementById('epm-amount-input');
+    const epmSplitWrap    = document.getElementById('epm-split-wrap');
+    const epmSplitCash    = document.getElementById('epm-split-cash');
+    const epmSplitGcash   = document.getElementById('epm-split-gcash');
+    const epmSplitHint    = document.getElementById('epm-split-hint');
     const epmTotalBtn     = document.getElementById('epm-total-btn');
     const epmSaveBtn      = document.getElementById('epm-save-btn');
     const epmOrderId      = document.getElementById('epm-order-id');
@@ -297,9 +301,16 @@
         epm.items = merged;
     }
 
-    function getItemDiscount(price) {
-        if (epm.discountType === '20') return Math.round(price * 0.20);
-        if (epm.discountType === '10') return Math.round(price * 0.10);
+    // Items with a printed discounted price (Pick & Pair) carry fixed d20 / d10 amounts;
+    // d20/d10 = null means the plain percentage rule applies.
+    function fixedDiscount(id, key) {
+        const list = (typeof MENU_ITEMS !== 'undefined') ? MENU_ITEMS : [];
+        const m = list.find(x => Number(x.id) === Number(id));
+        return (m && m[key] !== null && m[key] !== undefined) ? Number(m[key]) : null;
+    }
+    function getItemDiscount(price, id) {
+        if (epm.discountType === '20') { const f = fixedDiscount(id, 'd20'); return f !== null ? f : Math.round(price * 0.20); }
+        if (epm.discountType === '10') { const f = fixedDiscount(id, 'd10'); return f !== null ? f : Math.round(price * 0.10); }
         if (epm.discountType === 'minus10') return Math.min(10, price);
         return 0;
     }
@@ -310,7 +321,7 @@
         let disc = 0;
         if (epm.discountType !== 'none' && epm.items.length > 0) {
             const cheapest = epm.items.reduce((m, o) => o.price < m.price ? o : m, epm.items[0]);
-            disc = getItemDiscount(cheapest.price);
+            disc = getItemDiscount(cheapest.price, cheapest.id);
         }
         const deliveryFee = epm.orderType === 'delivery' ? 30 : 0;
 
@@ -340,7 +351,7 @@
         } else {
             const cheapest = epm.items.reduce((m, o) => o.price < m.price ? o : m, epm.items[0]);
             epm.items.forEach(item => {
-                const disc     = (epm.discountType !== 'none' && item === cheapest) ? getItemDiscount(item.price) : 0;
+                const disc     = (epm.discountType !== 'none' && item === cheapest) ? getItemDiscount(item.price, item.id) : 0;
                 const effPrice = item.price - disc;
                 const row      = document.createElement('div');
                 row.className  = 'order-item';
@@ -424,9 +435,35 @@
     }
 
     function syncEpmPaymentUI() {
-        const isGcash = epm.paymentMethod === 'gcash';
-        epmAmountWrap.style.display = isGcash ? 'none' : '';
+        const isCash  = epm.paymentMethod === 'cash';
+        const isSplit = epm.paymentMethod === 'split';
+        epmAmountWrap.style.display = isCash ? '' : 'none';
+        if (epmSplitWrap) epmSplitWrap.style.display = isSplit ? '' : 'none';
+        updateEpmSplitHint();
     }
+
+    // Split payment: cash handed over + amount sent via GCash. Change comes from cash only.
+    function epmSplitStatus(total) {
+        const cash  = parseFloat(epmSplitCash.value)  || 0;
+        const gcash = parseFloat(epmSplitGcash.value) || 0;
+        const cashDue = Math.max(0, total - gcash);
+        const valid = total > 0 && cash > 0 && gcash > 0 && gcash < total && (cash + gcash) >= total;
+        return { cash, gcash, cashDue, valid, change: valid ? cash - cashDue : 0 };
+    }
+    function updateEpmSplitHint() {
+        if (!epmSplitHint || epm.paymentMethod !== 'split') return;
+        const { total } = calcEpmTotals();
+        const s = epmSplitStatus(total);
+        if (s.gcash >= total && s.gcash > 0) {
+            epmSplitHint.textContent = 'GCash covers the whole total. Use the Gcash button instead.';
+        } else if (s.gcash > 0) {
+            epmSplitHint.textContent = `Cash due: Php ${s.cashDue.toLocaleString()}` +
+                (s.valid && s.change > 0 ? `  ·  Change: Php ${s.change.toFixed(2)}` : '');
+        } else {
+            epmSplitHint.textContent = '';
+        }
+    }
+    [epmSplitCash, epmSplitGcash].forEach(el => el && el.addEventListener('input', updateEpmSplitHint));
 
     // ── MENU PICKER ────────────────────────────────────────
     function renderPickerGrid() {
@@ -493,9 +530,11 @@
 
     function inferDiscountType(savedDiscount) {
         if (!savedDiscount || epm.items.length === 0) return 'none';
-        const lowest = epm.items.reduce((m, o) => o.price < m.price ? o : m, epm.items[0]).price;
-        if (savedDiscount === Math.round(lowest * 0.20)) return '20';
-        if (savedDiscount === Math.round(lowest * 0.10)) return '10';
+        const item   = epm.items.reduce((m, o) => o.price < m.price ? o : m, epm.items[0]);
+        const lowest = item.price;
+        const f20 = fixedDiscount(item.id, 'd20'), f10 = fixedDiscount(item.id, 'd10');
+        if (savedDiscount === (f20 !== null ? f20 : Math.round(lowest * 0.20))) return '20';
+        if (savedDiscount === (f10 !== null ? f10 : Math.round(lowest * 0.10))) return '10';
         if (savedDiscount === Math.min(10, lowest)) return 'minus10';
         return 'none';
     }
@@ -508,10 +547,10 @@
             epm.orderId           = this.dataset.id;
             epm.orderType         = this.dataset.type;
             epm.paymentMethod     = this.dataset.payment;
-            epm.discountType      = inferDiscountType(parseFloat(this.dataset.discount) || 0);
             originalTotal         = parseFloat(this.dataset.total) || 0;
 
             try { epm.items = JSON.parse(this.dataset.items) || []; } catch(e) { epm.items = []; }
+            epm.discountType      = inferDiscountType(parseFloat(this.dataset.discount) || 0);
             // Items on Dine in / Take out orders always carry a type; others carry none.
             epm.items.forEach(o => { o.type = isPerItemType(epm.orderType) ? (o.type || epm.orderType) : null; });
 
@@ -523,6 +562,8 @@
             epmPickupTime.value   = this.dataset.pickupTime || '';
             epmNotes.value        = this.dataset.notes || '';
             epmAmountInput.value  = '';
+            epmSplitCash.value    = epm.paymentMethod === 'split' ? (this.dataset.cashAmount  || '') : '';
+            epmSplitGcash.value   = epm.paymentMethod === 'split' ? (this.dataset.gcashAmount || '') : '';
             syncEditBeeperUI();
 
             epmTypeWrap.querySelectorAll('.type-btn').forEach(b =>
@@ -549,9 +590,11 @@
 
     // ── SUBMIT SAVE ────────────────────────────────────────
     function submitEditOrder({ subtotal, disc, total, beeper, customerName }) {
+        const isSplit = epm.paymentMethod === 'split';
+        const split   = epmSplitStatus(total);
         const amountPaid = epm.paymentMethod === 'cash'
             ? (parseFloat(epmAmountInput.value) || total)
-            : total;
+            : (isSplit ? split.cash + split.gcash : total);
 
         // If every item ended up the same type, the order takes that type (matches the server).
         let effectiveType = epm.orderType;
@@ -569,6 +612,8 @@
             order_type:          effectiveType,
             payment_method:      epm.paymentMethod,
             amount_paid:         amountPaid,
+            cash_amount:         isSplit ? split.cash  : null,
+            gcash_amount:        isSplit ? split.gcash : null,
             subtotal,
             discount:            disc,
             discount_type:       epm.discountType,
@@ -617,6 +662,11 @@
             setTimeout(() => { epmBeeper.style.borderColor = ''; }, 1500); return;
         }
         if (epm.items.length === 0) { alert('Please add at least one item.'); return; }
+        if (epm.paymentMethod === 'split' && !epmSplitStatus(total).valid) {
+            alert('Split payment: enter the cash given and the GCash amount. Together they must cover the total, and GCash must be less than the total.');
+            epmSplitCash.focus();
+            return;
+        }
         submitEditOrder({ subtotal, disc, total, beeper, customerName });
     });
 

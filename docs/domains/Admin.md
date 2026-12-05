@@ -4,7 +4,7 @@ An **admin** account is a branch owner. It has every cashier page plus the admin
 
 | Capability | Route | Controller | Spec |
 |---|---|---|---|
-| Receipt settings, logo, menu | `/settings*` | `Admin\SettingsController` | [spec](../features/admin/receipt-and-menu-settings/spec.md) |
+| Settings: store profile, receipt, logo, menu, cashier list, order rules | `/settings*` | `Admin\SettingsController` | [spec](../features/admin/receipt-and-menu-settings/spec.md) |
 | Statistics, archive, report | `/statistics*` | `Admin\StatisticsController`, `Admin\DailyFinanceController`, `Admin\StatisticsReportController` | [spec](../features/admin/statistics-and-reports/spec.md) |
 | Create cashier | `/cashiers/create`, `/cashiers` | `Admin\CashierController` | [spec](../features/admin/cashier-accounts/spec.md) |
 | Create branch + owner | `/branches/create`, `/branches` | `Admin\BranchController` | [spec](../features/admin/branch-setup/spec.md) |

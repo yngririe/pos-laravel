@@ -546,7 +546,7 @@ const BluetoothPrinter = (function () {
         const payMethod =
             order.payment_method === 'cash'
                 ? 'Cash'
-                : 'GCash';
+                : (order.payment_method === 'split' ? 'Cash + GCash' : 'GCash');
 
         if (
             settings.show_payment_type
@@ -852,6 +852,22 @@ const BluetoothPrinter = (function () {
                 ),
                 cmd(LF)
             );
+        }
+
+        if (order.payment_method === 'split') {
+            const money = v => `Php ${parseFloat(v).toLocaleString()}`;
+            push(
+                encode(padLine('Cash Paid:', money(order.cash_amount), PAPER_WIDTH)),
+                cmd(LF),
+                encode(padLine('GCash:', money(order.gcash_amount), PAPER_WIDTH)),
+                cmd(LF)
+            );
+            if (order.change_amount > 0) {
+                push(
+                    encode(padLine('Change:', `Php ${parseFloat(order.change_amount).toFixed(2)}`, PAPER_WIDTH)),
+                    cmd(LF)
+                );
+            }
         }
 
         if (

@@ -665,7 +665,7 @@
         }
       }
       if (selectedOrderType!=="all"     && otc && otc.textContent.trim().toLowerCase()!==selectedOrderType)     show=false;
-      if (selectedPaymentMethod!=="all" && pc  && pc.textContent.trim().toLowerCase()!==selectedPaymentMethod)  show=false;
+      if (selectedPaymentMethod!=="all" && pc  && !(pc.textContent.trim().toLowerCase()===selectedPaymentMethod || (pc.textContent.trim().toLowerCase()==="split" && (selectedPaymentMethod==="cash"||selectedPaymentMethod==="gcash"))))  show=false;
       if (selectedStatus!=="all"        && sc  && sc.textContent.trim().toLowerCase()!==selectedStatus)         show=false;
       row.dataset.filtered=show?"1":"0";
     });

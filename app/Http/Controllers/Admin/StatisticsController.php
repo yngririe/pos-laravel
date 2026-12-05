@@ -57,8 +57,8 @@ class StatisticsController extends Controller
             $today_data = Pos::one("
                 SELECT COUNT(*) as c,
                        COALESCE(SUM(total),0) as s,
-                       COALESCE(SUM(CASE WHEN payment_method='cash' THEN total ELSE 0 END),0) as cash_sales,
-                       COALESCE(SUM(CASE WHEN payment_method='gcash' THEN total ELSE 0 END),0) as gcash_sales
+                       COALESCE(SUM(CASE WHEN payment_method='cash' THEN total WHEN payment_method='split' THEN total - COALESCE(gcash_amount,0) ELSE 0 END),0) as cash_sales,
+                       COALESCE(SUM(CASE WHEN payment_method='gcash' THEN total WHEN payment_method='split' THEN COALESCE(gcash_amount,0) ELSE 0 END),0) as gcash_sales
                 FROM orders
                 WHERE $BIZ_DATE = ? AND status = 'served' $BRANCH_ONLY
             ", [$today]) ?? $emptyTodayData;
@@ -211,8 +211,8 @@ class StatisticsController extends Controller
                 SELECT days.business_date,
                        COALESCE((SELECT d.petty_cash FROM daily_cash_records d WHERE d.branch_id=? AND d.business_date=days.business_date LIMIT 1),0) as petty_cash,
                        COALESCE((SELECT SUM(e.amount) FROM daily_expenses e WHERE e.branch_id=? AND e.business_date=days.business_date),0) as expense,
-                       COALESCE((SELECT SUM(o.total) FROM orders o WHERE o.branch_id=? AND o.status='served' AND o.payment_method='cash' AND DATE(CONVERT_TZ(o.created_at,'+00:00','+08:00') - INTERVAL 15 HOUR)=days.business_date),0) as cash_sales,
-                       COALESCE((SELECT SUM(o.total) FROM orders o WHERE o.branch_id=? AND o.status='served' AND o.payment_method='gcash' AND DATE(CONVERT_TZ(o.created_at,'+00:00','+08:00') - INTERVAL 15 HOUR)=days.business_date),0) as gcash_sales,
+                       COALESCE((SELECT SUM(CASE WHEN o.payment_method='cash' THEN o.total WHEN o.payment_method='split' THEN o.total - COALESCE(o.gcash_amount,0) ELSE 0 END) FROM orders o WHERE o.branch_id=? AND o.status='served' AND DATE(CONVERT_TZ(o.created_at,'+00:00','+08:00') - INTERVAL 15 HOUR)=days.business_date),0) as cash_sales,
+                       COALESCE((SELECT SUM(CASE WHEN o.payment_method='gcash' THEN o.total WHEN o.payment_method='split' THEN COALESCE(o.gcash_amount,0) ELSE 0 END) FROM orders o WHERE o.branch_id=? AND o.status='served' AND DATE(CONVERT_TZ(o.created_at,'+00:00','+08:00') - INTERVAL 15 HOUR)=days.business_date),0) as gcash_sales,
                        COALESCE((SELECT SUM(o.total) FROM orders o WHERE o.branch_id=? AND o.status='served' AND DATE(CONVERT_TZ(o.created_at,'+00:00','+08:00') - INTERVAL 15 HOUR)=days.business_date),0) as total_sales
                 FROM (
                     SELECT business_date FROM daily_cash_records WHERE branch_id=?

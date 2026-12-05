@@ -164,7 +164,7 @@
     </div>
     <div class="pagination" id="pagination"></div>
 </div>
-<script src="<?= $base_url ?>modules/cashier/served/served.js?v=20261015-xpad1"></script>
+<script src="<?= $base_url ?>modules/cashier/served/served.js?v=20261207-split1"></script>
 <script src="/assets/js/pwa_register.js?v=20261015-xpad1"></script>
 <?php if ($role === 'cashier'): ?>
 <script>window.ORDER_NOTIFICATIONS_URL = @json(route('orders.notifications')); window.ORDERS_PAGE_URL = @json(route('orders'));</script>

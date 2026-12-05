@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Twist &amp; Roll POS</title>
     <link rel="stylesheet" href="<?= $base_url ?>assets/index.css?v=20261015-xpad1">
-    <link rel="stylesheet" href="<?= $base_url ?>modules/shared/base/homepage.css?v=20261127-itemtype1">
+    <link rel="stylesheet" href="<?= $base_url ?>modules/shared/base/homepage.css?v=20261206-split1">
     <script>
         const DISCOUNT_MAP = <?= json_encode($discount_map) ?>;
         const MENU_ITEMS   = <?= json_encode(array_column($menu_items, null, 'id')) ?>;
@@ -154,10 +154,21 @@
          ═══════════════════════════════════════════════════════════ -->
     <section class="screen screen--order pos-layout" id="screen-order">
 
+    <?php
+        // Split the active menu into the two home tabs. Anything whose category
+        // normalises to "pickpair" (e.g. "pick-pair", "Pick & Pair") is a combo platter.
+        $isPair = fn ($i) => preg_replace('/[^a-z]/', '', strtolower($i['category'] ?? '')) === 'pickpair';
+        $sushi_items = array_values(array_filter($menu_items, fn ($i) => !$isPair($i)));
+        $pair_items  = array_values(array_filter($menu_items, $isPair));
+    ?>
     <section class="menu-panel">
-        <h2 class="menu-panel__title">Menu</h2>
-        <div class="menu-grid" id="menu-grid">
-            <?php foreach ($menu_items as $item): ?>
+        <div class="menu-tabs" role="tablist" aria-label="Menu categories">
+            <button type="button" class="menu-tab menu-tab--active" role="tab" id="tab-sushi" data-tab="sushi" aria-selected="true">Sushi</button>
+            <button type="button" class="menu-tab" role="tab" id="tab-pairs" data-tab="pairs" aria-selected="false">Pick &amp; Pair</button>
+        </div>
+
+        <div class="menu-grid" id="menu-grid" role="tabpanel" aria-labelledby="tab-sushi">
+            <?php foreach ($sushi_items as $item): ?>
             <div class="menu-card"
                  data-id="<?= $item['id'] ?>"
                  data-name="<?= htmlspecialchars($item['name']) ?>"
@@ -182,6 +193,37 @@
                 </div>
             </div>
             <?php endforeach; ?>
+        </div>
+
+        <div class="menu-grid" id="pair-grid" role="tabpanel" aria-labelledby="tab-pairs" style="display:none;">
+            <?php foreach ($pair_items as $item): ?>
+            <div class="menu-card"
+                 data-id="<?= $item['id'] ?>"
+                 data-name="<?= htmlspecialchars($item['name']) ?>"
+                 data-price="<?= $item['price'] ?>"
+                 data-category="<?= $item['category'] ?>">
+                <div class="menu-card__image-wrap">
+                    <img src="<?= $base_url . htmlspecialchars($item['image']) ?>"
+                         alt="<?= htmlspecialchars($item['name']) ?>"
+                         class="menu-card__image"
+                         onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                    <div class="menu-card__image-placeholder" style="display:none;">
+                        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+                            <rect x="3" y="3" width="18" height="18" rx="2"/>
+                            <circle cx="8.5" cy="8.5" r="1.5"/>
+                            <polyline points="21 15 16 10 5 21"/>
+                        </svg>
+                    </div>
+                </div>
+                <div class="menu-card__info">
+                    <span class="menu-card__name"><?= htmlspecialchars($item['name']) ?></span>
+                    <span class="menu-card__price">Php <?= number_format($item['price']) ?></span>
+                </div>
+            </div>
+            <?php endforeach; ?>
+            <?php if (empty($pair_items)): ?>
+            <p class="menu-empty">No Pick &amp; Pair items yet. Run <code>php artisan migrate</code>.</p>
+            <?php endif; ?>
         </div>
     </section>
 
@@ -255,6 +297,19 @@
         <div class="payment-methods">
             <button class="payment-btn payment-btn--active" data-method="cash">Cash</button>
             <button class="payment-btn" data-method="gcash">Gcash</button>
+            <button class="payment-btn" data-method="split">Split</button>
+        </div>
+
+        <div class="split-wrap" id="split-wrap" style="display:none;">
+            <div class="split-field">
+                <label for="split-cash-input">Cash given</label>
+                <input type="number" class="amount-input" id="split-cash-input" placeholder="Php 0.00" step="1" min="0">
+            </div>
+            <div class="split-field">
+                <label for="split-gcash-input">Sent via GCash</label>
+                <input type="number" class="amount-input" id="split-gcash-input" placeholder="Php 0.00" step="1" min="0">
+            </div>
+            <div class="split-hint" id="split-hint"></div>
         </div>
 
         <div class="amount-input-wrap" id="amount-wrap">
@@ -288,7 +343,7 @@
             console.warn('[Printer] Persistent POS shell printer not found.');
         }
     </script>
-    <script src="<?= $base_url ?>modules/cashier/homepage/homepage.js?v=20261127-itemtype2"></script>
+    <script src="<?= $base_url ?>modules/cashier/homepage/homepage.js?v=20261207-disc1"></script>
     <script src="/assets/js/pwa_register.js?v=20261015-xpad1"></script>
 <?php if ($role === 'cashier'): ?>
 <script>window.ORDER_NOTIFICATIONS_URL = @json(route('orders.notifications')); window.ORDERS_PAGE_URL = @json(route('orders'));</script>

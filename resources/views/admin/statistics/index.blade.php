@@ -846,7 +846,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js?v=20261015-xpad1"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js?v=20261015-xpad1"></script>
-<script src="<?= $base_url ?>modules/admin/statistics/statistics.js?v=20261015-xpad1"></script>
+<script src="<?= $base_url ?>modules/admin/statistics/statistics.js?v=20261207-split1"></script>
 <script src="/assets/js/pwa_register.js?v=20261015-xpad1"></script>
 
 </body>

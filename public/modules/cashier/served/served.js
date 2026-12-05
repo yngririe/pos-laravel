@@ -11,7 +11,7 @@
     function getFilteredCards() {
         return Array.from(document.querySelectorAll('.served-card')).filter(card => {
             // Type filter
-            const paymentMatch = currentPayment === 'all' || card.dataset.payment === currentPayment;
+            const paymentMatch = currentPayment === 'all' || card.dataset.payment === currentPayment || (card.dataset.payment === 'split' && (currentPayment === 'cash' || currentPayment === 'gcash'));
 
             // Day filter (business date stored in data-biz-date)
             const dayMatch  = currentDay  === 'all' || card.dataset.bizDate === currentDay;

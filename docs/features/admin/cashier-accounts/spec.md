@@ -10,7 +10,7 @@
 
 ## Gaps and acceptance direction
 
-- No page lists, edits, disables or resets cashier accounts.
+- Settings → Cashiers shows a read-only list of this branch's cashiers. Nothing edits, disables or resets cashier accounts.
 - Verified by static review only.
 
 ## Source evidence
