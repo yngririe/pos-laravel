@@ -8,5 +8,5 @@ class MenuItem extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['name', 'price', 'discounted_price', 'category', 'image', 'is_active'];
+    protected $fillable = ['name', 'price', 'discounted_price', 'discounted_price_20', 'discounted_price_10', 'category', 'image', 'is_active'];
 }

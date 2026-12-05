@@ -6,7 +6,11 @@
 
 - Guard serve/void/update by current status (see [security](security.md) gap 1).
 - Decide whether the all-branch statistics merge needs a higher role.
-- Make receipt settings per branch, or document that they are global on purpose.
+- Receipt settings are per branch (migration `2026_12_08_000001`). Menu items are still shared by all branches; decide whether they should be per branch too.
+- Print contact number, TIN and Facebook on the receipt (`escpos_bluetooth.js` `buildReceipt` ignores them today), ideally behind show/hide switches.
+- Make delivery fee and beeper range editable settings (both are fixed in `OrderController`, `homepage.js` and the receipt printer).
+- Wire `receipt_settings.dark_mode` to a theme setting or drop the column; nothing reads it.
+- Make the Settings page cashier list actionable (disable, reset password) once login checks `users.status`.
 - Replace GET logout with POST plus a form on the navbar buttons.
 - Add a cashier list with disable/reset-password; today an admin can only create cashiers.
 

@@ -15,6 +15,7 @@
 
     // ── DOM refs ───────────────────────────────────────────────────────────
     const menuGrid        = document.getElementById('menu-grid');
+    const pairGrid        = document.getElementById('pair-grid');
     const orderList       = document.getElementById('order-items-list');
     const orderEmpty      = document.getElementById('order-empty');
     const subtotalEl      = document.getElementById('subtotal-value');
@@ -33,6 +34,10 @@
     const pickupTimeWrap  = document.getElementById('pickup-time-wrap');
     const pickupTimeInput = document.getElementById('pickup-time-input');
     const notesInput      = document.getElementById('notes-input');
+    const splitWrap       = document.getElementById('split-wrap');
+    const splitCashInput  = document.getElementById('split-cash-input');
+    const splitGcashInput = document.getElementById('split-gcash-input');
+    const splitHint       = document.getElementById('split-hint');
     const changeDisplay   = document.getElementById('change-display');
     const changeAmount    = document.getElementById('change-amount');
     const toastContainer  = document.getElementById('toast-container');
@@ -181,9 +186,15 @@
     // ── Discount Calculation ───────────────────────────────────────────────
     // Discounts apply once to the lowest-priced unit in the order.
     // Percentage discounts are rounded to a whole peso so totals never contain centavos.
-    function getItemDiscount(price) {
-        if (state.discountType === '20') return Math.round(price * 0.20);
-        if (state.discountType === '10') return Math.round(price * 0.10);
+    // Items with a printed discounted price (Pick & Pair) carry fixed d20 / d10 amounts;
+    // d20/d10 = null means the plain percentage rule applies.
+    function fixedDiscount(id, key) {
+        const m = (typeof MENU_ITEMS !== 'undefined') ? MENU_ITEMS[id] : null;
+        return (m && m[key] !== null && m[key] !== undefined) ? Number(m[key]) : null;
+    }
+    function getItemDiscount(price, id) {
+        if (state.discountType === '20') { const f = fixedDiscount(id, 'd20'); return f !== null ? f : Math.round(price * 0.20); }
+        if (state.discountType === '10') { const f = fixedDiscount(id, 'd10'); return f !== null ? f : Math.round(price * 0.10); }
         if (state.discountType === 'minus10') return Math.min(10, price);
         return 0;
     }
@@ -202,7 +213,7 @@
                 state.order[0]
             );
 
-            totalDiscount = getItemDiscount(cheapest.price);
+            totalDiscount = getItemDiscount(cheapest.price, cheapest.id);
         }
 
         const deliveryFee = state.orderType === 'delivery' ? 30 : 0;
@@ -217,7 +228,7 @@
     }
 
     // ── Add to Order ───────────────────────────────────────────────────────
-    menuGrid.addEventListener('click', e => {
+    function onMenuCardClick(e) {
         const card = e.target.closest('.menu-card');
         if (!card) return;
 
@@ -241,7 +252,22 @@
             card.style.borderColor = '';
             card.style.transform   = '';
         }, 300);
-    });
+    }
+    menuGrid.addEventListener('click', onMenuCardClick);
+    if (pairGrid) pairGrid.addEventListener('click', onMenuCardClick);
+
+    // ── Menu tabs: Sushi / Pick & Pair ─────────────────────────────────────
+    const menuTabs = document.querySelectorAll('.menu-tab');
+    function showMenuTab(name) {
+        menuTabs.forEach(t => {
+            const on = t.dataset.tab === name;
+            t.classList.toggle('menu-tab--active', on);
+            t.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        menuGrid.style.display = name === 'sushi' ? '' : 'none';
+        if (pairGrid) pairGrid.style.display = name === 'pairs' ? '' : 'none';
+    }
+    menuTabs.forEach(t => t.addEventListener('click', () => showMenuTab(t.dataset.tab)));
 
     function mergeDuplicateRows() {
         const merged = [];
@@ -286,7 +312,7 @@
 
         const cheapest  = cheapestRow();
         const isCheapest = cheapest === item;
-        const disc       = (state.discountType !== 'none' && isCheapest) ? getItemDiscount(item.price) : 0;
+        const disc       = (state.discountType !== 'none' && isCheapest) ? getItemDiscount(item.price, item.id) : 0;
         const effPrice   = item.price - disc;
 
         row.innerHTML = `
@@ -381,15 +407,53 @@
             const amount = parseFloat(amountInput.value) || 0;
             if (amount <= 0 || amount < total) canPlace = false;
         }
+        if (state.paymentMethod === 'split' && !splitStatus(total).valid) canPlace = false;
 
         placeOrderBtn.disabled = !canPlace;
     }
 
-    // ── Change Display (cash only) ─────────────────────────────────────────
+    // ── Split payment (part cash, part GCash) ──────────────────────────────
+    // The cashier types the cash handed over and the amount sent via GCash.
+    // Cash due = total - GCash, and any change comes out of the cash only.
+    function splitStatus(total) {
+        const cash  = parseFloat(splitCashInput.value)  || 0;
+        const gcash = parseFloat(splitGcashInput.value) || 0;
+        const cashDue = Math.max(0, total - gcash);
+        const valid = total > 0 && cash > 0 && gcash > 0 && gcash < total && (cash + gcash) >= total;
+        return { cash, gcash, cashDue, valid, change: valid ? cash - cashDue : 0 };
+    }
+
+    function updateSplitHint() {
+        if (!splitHint) return;
+        const { total } = calcTotals();
+        const s = splitStatus(total);
+        if (total <= 0) { splitHint.textContent = ''; return; }
+        if (s.gcash >= total && s.gcash > 0) {
+            splitHint.textContent = 'GCash covers the whole total. Use the Gcash button instead.';
+        } else if (s.gcash > 0) {
+            splitHint.textContent = `Cash due: Php ${s.cashDue.toLocaleString()}`;
+        } else {
+            splitHint.textContent = '';
+        }
+    }
+
+    // ── Change Display (cash / split) ──────────────────────────────────────
     function updateChangeDisplay() {
         const { total } = calcTotals();
         const amount    = parseFloat(amountInput.value) || 0;
         const isCash    = state.paymentMethod === 'cash';
+
+        updateSplitHint();
+        if (state.paymentMethod === 'split') {
+            const s = splitStatus(total);
+            if (s.valid) {
+                changeAmount.textContent    = `Php ${s.change.toFixed(2)}`;
+                changeDisplay.style.display = 'flex';
+            } else {
+                changeDisplay.style.display = 'none';
+            }
+            return;
+        }
 
         if (isCash && amount > 0 && amount >= total && total > 0) {
             const change = amount - total;
@@ -402,11 +466,17 @@
 
     // ── Show/hide cash vs gcash inputs ─────────────────────────────────────
     function syncPaymentInputs() {
-        const isCash = state.paymentMethod === 'cash';
+        const isCash  = state.paymentMethod === 'cash';
+        const isSplit = state.paymentMethod === 'split';
         amountWrap.style.display = isCash ? '' : 'none';
+        if (splitWrap) splitWrap.style.display = isSplit ? '' : 'none';
         if (!isCash) {
             changeDisplay.style.display = 'none';
             amountInput.value = '';
+        }
+        if (!isSplit && splitCashInput) {
+            splitCashInput.value = '';
+            splitGcashInput.value = '';
         }
     }
 
@@ -465,6 +535,12 @@
     amountInput.addEventListener('input', () => {
         updateChangeDisplay();
         updatePlaceOrderState();
+    });
+    [splitCashInput, splitGcashInput].forEach(el => {
+        if (el) el.addEventListener('input', () => {
+            updateChangeDisplay();
+            updatePlaceOrderState();
+        });
     });
 
     // ══════════════════════════════════════════════════════════════════════
@@ -662,7 +738,9 @@
         const { total, totalDiscount, subtotal } = calcTotals();
         const beeper   = beeperInput.value.trim();
         const isCash   = state.paymentMethod === 'cash';
+        const isSplit  = state.paymentMethod === 'split';
         const amount   = parseFloat(amountInput.value) || 0;
+        const split    = splitStatus(total);
 
         const beeperRequired = state.orderType === 'dine-in' || state.orderType === 'take-out';
         const beeperOptional = state.orderType === 'pick-up';
@@ -690,7 +768,13 @@
             return;
         }
 
-        const change = isCash ? (amount - total) : 0;
+        if (isSplit && !split.valid) {
+            showToast('Enter the cash given and the GCash amount (together they must cover the total).', 'error');
+            splitCashInput.focus();
+            return;
+        }
+
+        const change = isCash ? (amount - total) : (isSplit ? split.change : 0);
 
         // Same rule as the server: if every item ended up the same type, the order takes that type.
         let effectiveType = state.orderType;
@@ -706,7 +790,9 @@
             notes:           notesInput.value.trim() || null,
             order_type:      effectiveType,
             payment_method:  state.paymentMethod,
-            amount_paid:     isCash ? amount : total,
+            amount_paid:     isCash ? amount : (isSplit ? split.cash + split.gcash : total),
+            cash_amount:     isSplit ? split.cash  : null,
+            gcash_amount:    isSplit ? split.gcash : null,
             discount_type:  state.discountType,
             subtotal,
             discount:        totalDiscount,
@@ -760,6 +846,9 @@
                 state.discountType = 'none';
                 discountSelect.value = 'none';
                 amountInput.value      = '';
+                if (splitCashInput)  splitCashInput.value  = '';
+                if (splitGcashInput) splitGcashInput.value = '';
+                if (splitHint) splitHint.textContent = '';
                 beeperInput.value      = '';
                 if (pickupTimeInput) pickupTimeInput.value = '';
                 if (notesInput) notesInput.value = '';

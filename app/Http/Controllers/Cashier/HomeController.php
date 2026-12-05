@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Cashier;
 
 use App\Http\Controllers\Controller;
+use App\Models\Settings\ReceiptSetting;
 use App\Support\Pos;
 use Illuminate\Support\Facades\DB;
 
@@ -18,17 +19,8 @@ class HomeController extends Controller
     /** Receipt printing settings + the logged-in cashier's name (JSON, used by homepage.js). */
     public function receiptSettings()
     {
-        $settings = Pos::one('SELECT * FROM receipt_settings WHERE id = 1') ?? [
-            'store_name'      => 'Twist & Roll',
-            'store_address'   => '',
-            'store_contact'   => '',
-            'receipt_header'  => '',
-            'receipt_footer'  => 'Thank you for dining with us!',
-            'show_discount'   => 1,
-            'show_cashier'    => 1,
-            'show_order_type' => 1,
-            'show_beeper'     => 1,
-        ];
+        // Each branch prints with its own settings; branches that never saved any use the shared default row.
+        $settings = ReceiptSetting::forBranch(Pos::branchId());
 
         $settings['cashier_name'] = DB::table('users')->where('id', auth()->id())->value('full_name') ?? '';
 

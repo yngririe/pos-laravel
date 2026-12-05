@@ -59,10 +59,13 @@ Route::middleware('auth')->group(function () {
     // ── Admin only ─────────────────────────────────────────────────────────
     Route::middleware(EnsureAdmin::class)->group(function () {
         Route::get('/settings', [SettingsController::class, 'index'])->name('settings');
+        Route::post('/settings/store', [SettingsController::class, 'saveStore'])->name('settings.store.save');
         Route::post('/settings/receipt', [SettingsController::class, 'saveReceipt'])->name('settings.receipt.save');
         Route::post('/settings/logo', [SettingsController::class, 'uploadLogo'])->name('settings.logo');
+        Route::delete('/settings/logo', [SettingsController::class, 'resetLogo'])->name('settings.logo.reset');
         Route::post('/settings/menu', [SettingsController::class, 'storeMenu'])->name('settings.menu.store');
         Route::put('/settings/menu/{menuItem}', [SettingsController::class, 'updateMenu'])->name('settings.menu.update');
+        Route::patch('/settings/menu/{menuItem}/availability', [SettingsController::class, 'toggleMenu'])->name('settings.menu.toggle');
         Route::delete('/settings/menu/{menuItem}', [SettingsController::class, 'destroyMenu'])->name('settings.menu.destroy');
 
         Route::get('/statistics', [StatisticsController::class, 'index'])->name('statistics');

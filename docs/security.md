@@ -17,7 +17,7 @@
 
 1. **Serve and void do not check the current status.** A served order can be voided and a voided order served. Add a status guard before relying on reports.
 2. **Merged statistics report.** `GET /statistics/report?merge=1` lists every branch, and any branch admin can call it. Decide whether that is intended cross-branch reporting or needs a super-admin.
-3. **`receipt_settings` is a single global row**, so every branch edits the same receipt.
+3. **Receipt settings** are per branch only after migration `2026_12_08_000001` runs; before it, `receipt_settings` is a single global row and every branch edits the same receipt. Menu items are still shared by all branches.
 4. **Logout is a GET route** (kept for the existing navbar buttons), so a third party can log a user out with a link.
 5. **Local `.env`** has `APP_DEBUG=true`, a public tunnel `APP_URL`, and a production database name. Do not deploy with debug on. `.env` is git-ignored and must never be committed.
 6. **Uploads go to `public/`** and keep a random generated name; there is no content scan.

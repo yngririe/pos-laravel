@@ -1,6 +1,6 @@
 // Twist & Roll POS — Service Worker
 // v4 fixes stale CSS/JS after deployments: styles/scripts are network-first.
-const CACHE_NAME = 'tnr-pos-v5';
+const CACHE_NAME = 'tnr-pos-v10';
 const OFFLINE_URL = '/offline.html';
 const CORE_ASSETS = ['/assets/images/logo.png','/offline.html','/manifest.json'];
 

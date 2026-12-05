@@ -7,7 +7,7 @@
     <title>Orders — Twist &amp; Roll</title>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= $base_url ?>assets/index.css?v=20261015-xpad1">
-    <link rel="stylesheet" href="<?= $base_url ?>modules/shared/base/homepage.css?v=20261127-itemtype1">
+    <link rel="stylesheet" href="<?= $base_url ?>modules/shared/base/homepage.css?v=20261127-split1">
     <link rel="stylesheet" href="<?= $base_url ?>modules/cashier/orders/orders.css?v=20261127-itemtype1">
     <script>
         const MENU_ITEMS   = <?= json_encode(array_values($menu_items)) ?>;
@@ -177,6 +177,8 @@
                                 data-pickup-time="<?= htmlspecialchars(substr((string) ($o['pickup_time'] ?? ''), 0, 5)) ?>"
                                 data-notes="<?= htmlspecialchars($o['notes'] ?? '') ?>"
                                 data-payment="<?= $o['payment_method'] ?>"
+                                data-cash-amount="<?= $o['cash_amount'] ?? '' ?>"
+                                data-gcash-amount="<?= $o['gcash_amount'] ?? '' ?>"
                                 data-type="<?= $o['order_type'] ?>"
                                 data-total="<?= $o['total'] ?>"
                                 data-subtotal="<?= $o['subtotal'] ?>"
@@ -321,8 +323,14 @@
         <div class="payment-methods" id="epm-payment-wrap">
             <button type="button" class="payment-btn payment-btn--active" data-method="cash">Cash</button>
             <button type="button" class="payment-btn" data-method="gcash">Gcash</button>
+            <button type="button" class="payment-btn" data-method="split">Split</button>
         </div>
         <input type="hidden" id="epm-payment">
+        <div class="split-wrap" id="epm-split-wrap" style="display:none;">
+            <div class="split-field"><label for="epm-split-cash">Cash given</label><input type="number" class="amount-input" id="epm-split-cash" placeholder="Php 0.00" step="1" min="0"></div>
+            <div class="split-field"><label for="epm-split-gcash">Sent via GCash</label><input type="number" class="amount-input" id="epm-split-gcash" placeholder="Php 0.00" step="1" min="0"></div>
+            <div class="split-hint" id="epm-split-hint"></div>
+        </div>
         <div class="amount-input-wrap" id="epm-amount-wrap">
             <input type="number" class="amount-input" id="epm-amount-input" placeholder="Amount Paid">
         </div>
@@ -352,7 +360,7 @@
     </div>
 </div>
 
-<script src="<?= $base_url ?>modules/cashier/orders/orders.js?v=20261127-itemtype2"></script>
+<script src="<?= $base_url ?>modules/cashier/orders/orders.js?v=20261207-disc1"></script>
  <script src="/assets/js/pwa_register.js?v=20261015-xpad1"></script>
 <?php if ($role === 'cashier'): ?>
 <script>window.ORDER_NOTIFICATIONS_URL = @json(route('orders.notifications')); window.ORDERS_PAGE_URL = @json(route('orders'));</script>
