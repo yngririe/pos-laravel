@@ -1,22 +1,18 @@
 # Branch Setup
 
-**Status:** Implemented  
-**Reviewed:** 27 November 2026
+**Status:** Replaced on 7 December 2026 by [superadmin branches and accounts](../../superadmin/branches-and-accounts/spec.md).
+**Reviewed:** 7 December 2026
 
-## Current behavior
+## What changed
 
-- `GET /branches/create` and `POST /branches` (throttled 5/min) are **not** behind login. They are protected by the `BRANCH_SETUP_KEY` value in `.env` (`config('pos.branch_setup_key')`). With an empty key the page is shown as disabled and submissions fail.
-- A valid request needs branch name, full name, username, a valid email, and a password that meets the shared rule. It creates an `admin` user, then sets that user's `branch_id` to its own id, so the new admin owns the branch.
-- Duplicate usernames are rejected.
+- The public `GET /branches/create` and `POST /branches` pages, `Admin\BranchController`, the `admin.branches.create` view and `config/pos.php` (`BRANCH_SETUP_KEY`) were **removed**. Nobody can create a branch without signing in as a superadmin.
+- Branches are now rows in the `branches` table. The superadmin adds them at `/super/branches/create` and then adds the branch's admin account at `/super/accounts/create`.
+- Seeding (`DatabaseSeeder`) still creates a first admin and its `branches` row for a clean install.
 
-## Gaps and acceptance direction
+## Follow-up for the owner
 
-- The setup key is the only protection; keep it secret and rotate it after use.
+- `BRANCH_SETUP_KEY` in `.env` (local and live) is no longer read. Remove it when convenient.
 
 ## Source evidence
 
-`app/Http/Controllers/Admin/BranchController.php`, `resources/views/admin/branches/create.blade.php`, `config/pos.php`
-
-## Related documentation
-
-See [domain status](../../../domain-feature-status.md), the relevant [domain page](../../../domains/), and the [feature implementation guide](../../../feature-implementation-guide.md).
+`routes/web.php`, `app/Http/Controllers/Super/BranchController.php`, `app/Models/Branch.php`

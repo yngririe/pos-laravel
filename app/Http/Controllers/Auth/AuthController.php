@@ -19,8 +19,21 @@ class AuthController extends Controller
         $password = trim((string) $request->input('password', ''));
 
         if ($username !== '' && Auth::attempt(['username' => $username, 'password' => $password])) {
+            $user = Auth::user();
+
+            // Disabled accounts / branches cannot sign in.
+            if ($error = $user->signInError()) {
+                Auth::logout();
+                return back()->with('login_error', $error);
+            }
+
             $request->session()->regenerate();
-            return redirect()->route('home');
+
+            return redirect()->route(match (true) {
+                $user->isSuperadmin() => 'super.dashboard',
+                $user->isOwner()      => 'owner.dashboard',
+                default               => 'home',
+            });
         }
 
         return back()->with('login_error', 'Invalid username or password.');

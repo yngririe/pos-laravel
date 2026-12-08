@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\BranchSettings;
 use App\Support\Pos;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -10,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Admin-only. The petty cash and expenses shown on the live Statistics panel
- * for the current business day (3:00 PM -> 2:00 AM Manila time).
+ * for the current business day (the branch's Settings > Hours, default 3:00 PM -> 2:00 AM Manila time).
  */
 class DailyFinanceController extends Controller
 {
@@ -22,11 +23,10 @@ class DailyFinanceController extends Controller
             'petty_cash' => ['required', 'numeric', 'min:0', 'max:999999999.99'],
         ]);
 
-        $nowPht = Carbon::now(Pos::TZ);
-        $businessOpen = $nowPht->hour >= 15 || $nowPht->hour < 5;
-        $activeDate = ($nowPht->hour < 5 ? $nowPht->copy()->subDay() : $nowPht)->format('Y-m-d');
-        if (!$businessOpen || $data['business_date'] !== $activeDate) {
-            return back()->withErrors(['business_day' => 'Petty cash can only be changed during the active business hours (3:00 PM–5:00 AM).']);
+        // Hours come from Settings > Hours (default 3:00 PM–2:00 AM, plus a short grace period).
+        $shift = BranchSettings::state(Pos::branchId());
+        if (!$shift['open'] || $data['business_date'] !== $shift['date']) {
+            return back()->withErrors(['business_day' => 'Petty cash can only be changed ' . BranchSettings::stateMessage($shift) . '.']);
         }
 
         $key = [
@@ -76,11 +76,10 @@ class DailyFinanceController extends Controller
             'note' => ['required', 'string', 'max:255'],
         ]);
 
-        $nowPht = Carbon::now(Pos::TZ);
-        $businessOpen = $nowPht->hour >= 15 || $nowPht->hour < 5;
-        $activeDate = ($nowPht->hour < 5 ? $nowPht->copy()->subDay() : $nowPht)->format('Y-m-d');
-        if (!$businessOpen || $data['business_date'] !== $activeDate) {
-            return back()->withErrors(['business_day' => 'Expenses can only be added during the active business hours (3:00 PM–5:00 AM).']);
+        // Hours come from Settings > Hours (default 3:00 PM–2:00 AM, plus a short grace period).
+        $shift = BranchSettings::state(Pos::branchId());
+        if (!$shift['open'] || $data['business_date'] !== $shift['date']) {
+            return back()->withErrors(['business_day' => 'Expenses can only be added ' . BranchSettings::stateMessage($shift) . '.']);
         }
 
         DB::table('daily_expenses')->insert([
@@ -103,18 +102,12 @@ class DailyFinanceController extends Controller
             'note' => ['required', 'string', 'max:255'],
         ]);
 
-        $nowPht = Carbon::now(Pos::TZ);
-        $businessOpen = $nowPht->hour >= 15 || $nowPht->hour < 5;
+        $shift = BranchSettings::state(Pos::branchId());
+        $activeDate = $shift['date'];
 
-        $activeDate = (
-            $nowPht->hour < 5
-                ? $nowPht->copy()->subDay()
-                : $nowPht
-        )->format('Y-m-d');
-
-        if (!$businessOpen) {
+        if (!$shift['open']) {
             return back()->withErrors([
-                'business_day' => 'Expenses can only be edited during the active business hours (3:00 PM–5:00 AM).'
+                'business_day' => 'Expenses can only be edited ' . BranchSettings::stateMessage($shift) . '.'
             ]);
         }
 

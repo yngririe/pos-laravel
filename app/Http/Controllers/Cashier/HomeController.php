@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Cashier;
 
 use App\Http\Controllers\Controller;
 use App\Models\Settings\ReceiptSetting;
+use App\Support\BranchSettings;
 use App\Support\Pos;
 use Illuminate\Support\Facades\DB;
 
@@ -27,6 +28,9 @@ class HomeController extends Controller
         foreach (['show_discount', 'show_cashier', 'show_order_type', 'show_payment_type', 'show_beeper'] as $flag) {
             $settings[$flag] = (bool) ($settings[$flag] ?? false);
         }
+
+        // Paper width, auto-print and copies for this branch (Settings > Printer).
+        $settings['printer'] = BranchSettings::printer(Pos::branchId());
 
         return response()->json(['success' => true, 'settings' => $settings]);
     }

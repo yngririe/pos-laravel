@@ -777,68 +777,6 @@ body {
     .profile-page             { padding: 16px 16px 40px; }
 }
 
-/* ══════════════════════════════════════════════
-   DARK MODE — profile page
-   Same brand palette (green/gold), dark surfaces.
-   The receipt preview below is left alone on purpose:
-   it mimics printed paper, which doesn't change with
-   the admin UI's theme.
-   ══════════════════════════════════════════════ */
-:root[data-theme="dark"] .profile-card {
-    background: var(--panel-bg);
-    border-color: rgba(227, 204, 130, 0.16);
-}
-
-:root[data-theme="dark"] .avatar-placeholder {
-    background: var(--cream-card);
-}
-
-:root[data-theme="dark"] .avatar-cam-btn {
-    border-color: var(--panel-bg);
-}
-
-:root[data-theme="dark"] .profile-field__value,
-:root[data-theme="dark"] .profile-input,
-:root[data-theme="dark"] .receipt-toggle-row,
-:root[data-theme="dark"] .logo-thumb,
-:root[data-theme="dark"] .pw-requirements {
-    background: var(--cream-card);
-    border-color: rgba(227, 204, 130, 0.18);
-    color: var(--text-primary);
-}
-
-:root[data-theme="dark"] .receipt-toggle-row:hover {
-    background: rgba(227, 204, 130, 0.10);
-}
-
-:root[data-theme="dark"] .profile-input::placeholder {
-    color: var(--text-light);
-}
-
-:root[data-theme="dark"] .profile-status--active,
-:root[data-theme="dark"] .pw-match--ok {
-    background: rgba(79, 160, 106, 0.16);
-    border-color: rgba(79, 160, 106, 0.35);
-    color: #7FD69B;
-}
-
-:root[data-theme="dark"] .profile-status--inactive,
-:root[data-theme="dark"] .pw-match--err,
-:root[data-theme="dark"] .profile-alert--error {
-    background: rgba(224, 96, 76, 0.16);
-    border-color: rgba(224, 96, 76, 0.35);
-    color: #F0A093;
-}
-
-:root[data-theme="dark"] .profile-alert--success {
-    background: rgba(79, 160, 106, 0.16);
-    border-color: rgba(79, 160, 106, 0.35);
-    color: #7FD69B;
-}
-
-:root[data-theme="dark"] .profile-card--danger {
-    border-color: rgba(224, 96, 76, 0.3);
-}
 /* XPAD/tablet browser: profile remains reachable without fullscreen mode. */
 @media (min-width:761px) and (max-height:760px){
   body{overflow-y:auto!important}.profile-page{height:auto!important;min-height:0!important;overflow:visible!important;padding-bottom:56px!important}

@@ -43,9 +43,12 @@ Editing a pending order (`POST /orders/update`) re-prices it, then records the d
 
 ## Business day
 
-- The business day starts at **3:00 PM Manila time**. A sale at 1:00 AM belongs to the previous calendar date. `Pos::bizDate()` implements this as `DATE(CONVERT_TZ(col,'+00:00','+08:00') − INTERVAL 15 HOUR)`.
-- The live statistics panel is open from 3:00 PM to 1:59 AM; petty cash and expenses can be entered from 3:00 PM until 5:00 AM. After closing, the shift appears in the Sales Archive.
-- The served list resets every **Monday at 3:00 PM** Manila time.
+- Each branch sets its weekly hours in **Settings > Hours** (`branches.hours`). With nothing saved the branch uses **3:00 PM to 2:00 AM** every day, the old fixed schedule. A closing time earlier than the opening time means the branch closes after midnight.
+- The business day starts at the branch's **earliest opening time of the week** (3:00 PM by default). A sale at 1:00 AM belongs to the previous calendar date. `Pos::bizDate()` implements this as `DATE(CONVERT_TZ(col,'+00:00','+08:00') − INTERVAL n MINUTE)`, where `n` comes from `App\Support\BranchSettings::shiftSql()` (900 by default). Queries that cover several branches (owner dashboard, merged owner export) pass the order's `branch_id` column so each row uses its own branch's start.
+- One start time per branch keeps every report bucket the same all week, so Settings refuses a past-midnight closing later than that start (it would count late orders in the next day).
+- The live statistics panel is open from opening until closing, and petty cash and expenses can be entered from opening until 3 hours after closing (3:00 PM to 5:00 AM by default). A day marked closed in Settings > Hours blocks both. After closing, the shift appears in the Sales Archive. `BranchSettings::state()` decides this.
+- The served list resets every **Monday** at the branch's business-day start (3:00 PM by default), Manila time.
+- **Changing the hours (effective-from, 2026-12-08):** `branches.hours` keeps a history, `{"schedules":[{"from":null,"hours":{...}},{"from":"YYYY-MM-DD","hours":{...}}]}`. A schedule takes over at its date plus its own business-day start. `Pos::bizDate()` and the other `biz*` helpers pick the day start by the order's own time (`CASE WHEN local_time >= boundary THEN n ... END`), so **past orders keep the boundary they were recorded under** and reports do not move. A change that keeps the same opening time (closing times, closed days) can be saved right away. A change to the earliest opening time must name a start date, from the next business day up to 90 days ahead, and its first day must begin after the current shift and its 3-hour grace have ended, so today's sales, petty cash and expenses are never split. Only one scheduled change is kept; it can be cancelled. The day before the switch is simply cut at the new start (longer or shorter than usual). A branch with the older flat `hours` JSON is read as one schedule.
 - Earlier versions of `AGENTS.md` said the day starts at 5:00 AM. That was wrong; the code and this page are authoritative.
 
 ## Reports

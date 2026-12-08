@@ -17,6 +17,8 @@ This documentation describes the Laravel application as it exists in the reposit
 ## Domains
 
 - [Admin](domains/Admin.md) — branch owner: settings, menu, statistics, cashier accounts.
+- [Owner](domains/Owner.md) — one business's login: dashboard by branch, branches, staff, master menu.
+- [Superadmin](domains/Superadmin.md) — every business, branch and account: businesses with owner logins, branches, accounts, own password.
 - [Cashier](domains/Cashier.md) — POS terminal, pending orders, served orders (admins use these pages too).
 
 ## Feature specifications
@@ -27,7 +29,9 @@ Each spec states its status and points at the code. A `Planned` label means the 
 |---|---|
 | Shared | [Authentication](features/shared/authentication/spec.md) · [Password reset](features/shared/password-reset/spec.md) · [Profile](features/shared/profile/spec.md) · [POS shell, printer and PWA](features/shared/pos-shell-and-pwa/spec.md) |
 | Cashier | [POS ordering](features/cashier/pos-ordering/spec.md) · [Pending orders](features/cashier/pending-orders/spec.md) · [Served orders](features/cashier/served-orders/spec.md) |
-| Admin | [Branch setup](features/admin/branch-setup/spec.md) · [Cashier accounts](features/admin/cashier-accounts/spec.md) · [Receipt and menu settings](features/admin/receipt-and-menu-settings/spec.md) · [Statistics and reports](features/admin/statistics-and-reports/spec.md) |
+| Superadmin | [Branches and accounts](features/superadmin/branches-and-accounts/spec.md) |
+| Owner | [Business management](features/owner/business-management/spec.md) |
+| Admin | [Branch setup (replaced)](features/admin/branch-setup/spec.md) · [Cashier accounts](features/admin/cashier-accounts/spec.md) · [Receipt and menu settings](features/admin/receipt-and-menu-settings/spec.md) · [Statistics and reports](features/admin/statistics-and-reports/spec.md) |
 
 ## Progress logs
 
@@ -35,6 +39,7 @@ Logs live in [`logs/`](logs/) as `PROGRESS-YYYY-MM-DD.md` (Asia/Manila date). Ap
 
 - [27 November 2026](logs/PROGRESS-2026-11-27.md) — repository restructure to the Vendo layout, documentation set created.
 - [6 December 2026](logs/PROGRESS-2026-12-06.md) — Settings page redesign, per-branch receipt settings.
+- [7 December 2026](logs/PROGRESS-2026-12-07.md) — Overhaul Phase 1 (`branches` table, `superadmin` role value, backfill) and Phase 2 (superadmin area, login checks), then the business-level revision: task 1 (database), task 2 (superadmin Businesses screens, owner accounts) and task 3 (owner screens).
 
 ## Status vocabulary
 

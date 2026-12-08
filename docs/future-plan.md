@@ -5,11 +5,11 @@
 ## Behavior and safety
 
 - Guard serve/void/update by current status (see [security](security.md) gap 1).
-- Decide whether the all-branch statistics merge needs a higher role.
-- Receipt settings are per branch (migration `2026_12_08_000001`). Menu items are still shared by all branches; decide whether they should be per branch too.
-- Print contact number, TIN and Facebook on the receipt (`escpos_bluetooth.js` `buildReceipt` ignores them today), ideally behind show/hide switches.
+- Superadmin (Phases 1 and 2 done): still to do are consolidated statistics for the superadmin, "view as branch", an audit log, and pagination on the accounts list.
+- Per-branch store hours and printer settings are done (Phase 3). Still open: a warning when an order is placed outside store hours. The manual print button is done (Orders and Served pages).
+- Receipt settings are per branch (migration `2026_12_08_000001`). Menu items belong to the business and branches override only availability and prices (`branch_menu_items`, task 5).
 - Make delivery fee and beeper range editable settings (both are fixed in `OrderController`, `homepage.js` and the receipt printer).
-- Wire `receipt_settings.dark_mode` to a theme setting or drop the column; nothing reads it.
+- Drop the unused `receipt_settings` columns `store_contact`, `fb_page_url`, `store_tin` and `dark_mode` in a final migration (the app no longer reads or writes them).
 - Make the Settings page cashier list actionable (disable, reset password) once login checks `users.status`.
 - Replace GET logout with POST plus a form on the navbar buttons.
 - Add a cashier list with disable/reset-password; today an admin can only create cashiers.

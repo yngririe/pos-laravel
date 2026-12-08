@@ -46,8 +46,8 @@ MAIL_PASSWORD=your-app-password
 MAIL_FROM_ADDRESS=your-address@gmail.com
 MAIL_FROM_NAME="Twist & Roll"
 
-# Needed only for /branches/create (leave empty to disable that page)
-BRANCH_SETUP_KEY=
+# BRANCH_SETUP_KEY is no longer used (the public branch-creation page was removed).
+# Create the first superadmin with:  php artisan pos:make-superadmin
 ```
 
 ## 3. Database — choose ONE
@@ -89,6 +89,6 @@ Open http://localhost:8000. Menu images live in `public/assets/images/`.
 | modules/admin/statistics (+ statistics_ajax.php) | `/statistics` (admin), `/statistics/report` |
 | modules/shared/profile | `/profile` |
 | signup.php | `/cashiers/create` (admin) |
-| create_branch.php | `/branches/create` |
+| create_branch.php | removed; now the superadmin's `/super/branches/create` |
 | modules/auth/forgot-password | `/forgot-password`, `/reset-password` |
 | delete_order.php | removed (nothing called it, and it had no login/branch check) |

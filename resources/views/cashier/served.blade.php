@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -8,7 +8,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= $base_url ?>assets/index.css?v=20261015-xpad1">
     <link rel="stylesheet" href="<?= $base_url ?>modules/shared/base/homepage.css?v=20261015-xpad1">
-    <link rel="stylesheet" href="<?= $base_url ?>modules/cashier/served/served.css?v=20261015-searchfix1">
+    <link rel="stylesheet" href="<?= $base_url ?>modules/cashier/served/served.css?v=20261208-print1">
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#1C3924">
     <meta name="mobile-web-app-capable" content="yes">
@@ -159,11 +159,14 @@
                 <span class="served-total-price">Php <?= number_format($o['total'],2) ?></span>
             </div>
             <div class="served-card__footer">Ordered: <?= $ordered ?> &nbsp;·&nbsp; Served: <?= $served ?></div>
+            <button type="button" class="served-print-btn" data-print-order="<?= $o['id'] ?>">Print receipt</button>
         </div>
         <?php endforeach; endif; ?>
     </div>
     <div class="pagination" id="pagination"></div>
 </div>
+<script>window.ORDER_RECEIPT_URL = @json(url('/orders/__ID__/receipt')); window.RECEIPT_SETTINGS_URL = @json(route('receipt.settings'));</script>
+<script src="{{ asset('assets/js/manual-print.js?v=20261208-print1') }}"></script>
 <script src="<?= $base_url ?>modules/cashier/served/served.js?v=20261207-split1"></script>
 <script src="/assets/js/pwa_register.js?v=20261015-xpad1"></script>
 <?php if ($role === 'cashier'): ?>

@@ -165,13 +165,17 @@
       e.preventDefault();
       if (!form.reportValidity()) return;
       const changed = changedLabels(form);
-      const isStore = form.dataset.section === 'store';
+      const texts = {
+        store:   ['Save store profile?', 'The updated store details will be used for this branch from now on.', 'Store profile'],
+        receipt: ['Save receipt settings?', 'The updated receipt options will be used for future receipts at this branch.', 'Receipt settings'],
+        hours:   ['Save store hours?', 'Past days keep the hours and day start they were recorded under. A changed opening time only applies from the date you picked.', 'Store hours'],
+        printer: ['Save printer settings?', 'Cashiers in this branch will print with the new paper width, copies and auto-print setting.', 'Printer settings']
+      };
+      const t = texts[form.dataset.section] || texts.receipt;
       askConfirm({
-        title: isStore ? 'Save store profile?' : 'Save receipt settings?',
-        message: isStore
-          ? 'The updated store details will be used for this branch from now on.'
-          : 'The updated receipt options will be used for future receipts at this branch.',
-        summary: changed.length ? 'Changed: ' + changed.join(', ') : (isStore ? 'Store profile' : 'Receipt settings'),
+        title: t[0],
+        message: t[1],
+        summary: changed.length ? 'Changed: ' + changed.join(', ') : t[2],
         confirmText: 'Save changes'
       }, () => { submitting = true; form.submit(); });
     });
@@ -232,8 +236,11 @@
   });
 
   // ───────────────────────── Receipt preview ─────────────────────────
-  const W = 32; // printer paper width in characters (escpos_bluetooth.js PAPER_WIDTH)
+  // Printer paper width in characters: 58 mm = 32, 80 mm = 48 (escpos_bluetooth.js PAPER_WIDTH).
+  // Follows the Paper width choice on the Printer tab, including unsaved changes.
+  let W = CFG.paperWidth === 80 ? 48 : 32;
   const preview = $('#receipt-preview');
+  const previewPaper = $('#preview-paper');
 
   function wrap(text, width) {
     const out = [];
@@ -263,6 +270,12 @@
 
   function renderReceipt() {
     if (!preview) return;
+    const paperInput = document.querySelector('input[name="paper_width"]:checked');
+    if (paperInput) {
+      W = Number(paperInput.value) === 80 ? 48 : 32;
+      if (previewPaper) previewPaper.textContent = (W === 48 ? '80 mm · 48' : '58 mm · 32') + ' characters wide';
+    }
+    const NAME_W = W - 16;
     const lines = [];
     const add = (t, cls) => lines.push({ t, cls: cls || '' });
     const center = (text, bold) => wrap(text, W).forEach(l => add(l.length < W ? ' '.repeat(Math.floor((W - l.length) / 2)) + l : l, bold ? 'rp-b' : ''));
@@ -280,7 +293,7 @@
     add(padLine('Date:', now.toLocaleDateString('en-PH', { month: '2-digit', day: '2-digit', year: 'numeric' }) + '  ' + now.toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit', hour12: false })));
     if (on('show_beeper')) add(padLine('Beeper #:', '7'), 'rp-b');
     add('-'.repeat(W));
-    add(padCols(['Item', 'Qty', 'Price'], [16, 6, 10]), 'rp-b');
+    add(padCols(['Item', 'Qty', 'Price'], [NAME_W, 6, 10]), 'rp-b');
     add('-'.repeat(W));
 
     const sample = (CFG.sampleItems && CFG.sampleItems.length ? CFG.sampleItems : [{ name: 'California Maki', price: 139 }, { name: 'Mango Craze', price: 149 }])
@@ -288,8 +301,8 @@
     let subtotal = 0;
     sample.forEach(it => {
       const total = it.price * it.qty; subtotal += total;
-      if (it.name.length > 16) { add(it.name.slice(0, W)); add(padCols(['', it.qty, peso(total)], [16, 6, 10])); }
-      else add(padCols([it.name, it.qty, peso(total)], [16, 6, 10]));
+      if (it.name.length > NAME_W) { add(it.name.slice(0, W)); add(padCols(['', it.qty, peso(total)], [NAME_W, 6, 10])); }
+      else add(padCols([it.name, it.qty, peso(total)], [NAME_W, 6, 10]));
     });
     const discount = 10;
     add('-'.repeat(W));
@@ -320,6 +333,42 @@
     });
   }
   renderReceipt();
+
+  // ───────────────────────── Store hours ─────────────────────────
+  const hoursForm = $('#hours-form');
+  function syncHoursRow(row) {
+    const closed = $('[data-hours-closed]', row).checked;
+    const open = $('[data-hours-open]', row);
+    const close = $('[data-hours-close]', row);
+    const note = $('[data-hours-note]', row);
+    open.disabled = close.disabled = closed;
+    row.classList.toggle('is-closed', closed);
+    if (closed) { note.textContent = 'Closed all day'; return; }
+    if (!open.value || !close.value) { note.textContent = ''; return; }
+    note.textContent = close.value === open.value ? 'Same time: not valid'
+      : (close.value < open.value ? 'Closes the next day' : '');
+  }
+  if (hoursForm) {
+    const rows = $$('.hours-row', hoursForm);
+    rows.forEach(row => {
+      syncHoursRow(row);
+      row.addEventListener('input', () => syncHoursRow(row));
+      row.addEventListener('change', () => syncHoursRow(row));
+    });
+    hoursForm.addEventListener('reset', () => setTimeout(() => rows.forEach(syncHoursRow), 0));
+    $('#hours-copy-mon')?.addEventListener('click', () => {
+      const mon = rows.find(r => r.dataset.day === 'mon');
+      if (!mon) return;
+      const open = $('[data-hours-open]', mon).value, close = $('[data-hours-close]', mon).value;
+      rows.forEach(r => {
+        if (r === mon || $('[data-hours-closed]', r).checked) return;
+        $('[data-hours-open]', r).value = open;
+        $('[data-hours-close]', r).value = close;
+        syncHoursRow(r);
+      });
+      hoursForm.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
 
   // ───────────────────────── Menu: filters ─────────────────────────
   const cards = $$('.menu-card');
@@ -389,7 +438,7 @@
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) throw new Error('failed');
-      if (!silent) toast(name + (desired ? ' is now available on the cashier menu.' : ' is now hidden from the cashier menu.'), { undo: () => setAvailability(input, !desired, true) });
+      if (!silent) toast(name + (desired ? ' is now available in this branch.' : ' is now hidden in this branch.'), { undo: () => setAvailability(input, !desired, true) });
     } catch (err) {
       input.checked = !desired;
       paintCard(card, !desired);
@@ -400,65 +449,34 @@
   }
   $$('.menu-toggle').forEach(inp => inp.addEventListener('change', () => setAvailability(inp, inp.checked, false)));
 
-  // ───────────────────────── Menu: add / edit modal ─────────────────────────
+  // ───────────────────────── Menu: edit this branch's prices ─────────────────────────
   const modal = $('#menu-modal');
   const form = $('#menu-form');
-  const modalTitle = $('#menu-modal-title');
   const methodSlot = $('#method-slot');
   const menuIdInput = $('#menu-id');
-  const imgInput = $('#menu-image');
-  const imgPreview = $('#menu-image-preview');
-  const removeRow = $('#menu-remove-row');
-  const removeCheck = $('#menu-remove-image');
   const promoDetails = $('#menu-promo-details');
-  let menuMode = 'add';
+  const activeRow = $('#menu-active-row');
   let originalActive = true;
-  let currentImage = null;
   let modalReturnFocus = null;
-  let imgObjectUrl = null;
+  let regularFallback = null; // the price used for the "not higher than" check when the price box is blank
 
-  const fields = { name: $('#menu-name'), category: $('#menu-category'), price: $('#menu-price'), discounted_price: $('#menu-discount'), discounted_price_20: $('#menu-d20'), discounted_price_10: $('#menu-d10') };
+  const fields = { price: $('#menu-price'), discounted_price: $('#menu-discount'), discounted_price_20: $('#menu-d20'), discounted_price_10: $('#menu-d10') };
 
   function setError(key, message) {
     const slot = $('[data-error-for="' + key + '"]', form);
-    const input = fields[key] || (key === 'image' ? imgInput : null);
+    const input = fields[key] || null;
     if (slot) { slot.textContent = message || ''; slot.hidden = !message; }
     if (input) { input.classList.toggle('is-invalid', !!message); if (message) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid'); }
   }
-  function clearErrors() { Object.keys(fields).concat('image').forEach(k => setError(k, '')); }
+  function clearErrors() { Object.keys(fields).forEach(k => setError(k, '')); }
   Object.keys(fields).forEach(k => fields[k].addEventListener('input', () => setError(k, '')));
-
-  function showImage() {
-    imgPreview.textContent = '';
-    const src = imgObjectUrl || (removeCheck.checked ? null : currentImage);
-    if (src) { const i = document.createElement('img'); i.alt = ''; i.src = src; imgPreview.appendChild(i); }
-    else { const s = document.createElement('span'); s.textContent = 'No image'; imgPreview.appendChild(s); }
-  }
-  function resetImageState(existing) {
-    currentImage = existing || null;
-    if (imgObjectUrl) { URL.revokeObjectURL(imgObjectUrl); imgObjectUrl = null; }
-    $('#menu-image-name').textContent = 'No file chosen';
-    removeCheck.checked = false;
-    removeRow.hidden = !existing;
-    showImage();
-  }
-  imgInput.addEventListener('change', () => {
-    const f = imgInput.files && imgInput.files[0];
-    setError('image', '');
-    if (imgObjectUrl) { URL.revokeObjectURL(imgObjectUrl); imgObjectUrl = null; }
-    if (f && f.size > 3 * 1024 * 1024) { imgInput.value = ''; $('#menu-image-name').textContent = 'No file chosen'; setError('image', 'The image must be 3 MB or smaller.'); showImage(); return; }
-    $('#menu-image-name').textContent = f ? f.name : 'No file chosen';
-    if (f) { imgObjectUrl = URL.createObjectURL(f); removeCheck.checked = false; }
-    showImage();
-  });
-  removeCheck.addEventListener('change', showImage);
 
   function openModal() {
     modalReturnFocus = document.activeElement;
     modal.classList.add('open');
     modal.setAttribute('aria-hidden', 'false');
     document.body.classList.add('modal-open');
-    requestAnimationFrame(() => fields.name.focus());
+    requestAnimationFrame(() => fields.price.focus());
   }
   function closeModal() {
     modal.classList.remove('open');
@@ -466,38 +484,32 @@
     document.body.classList.remove('modal-open');
     if (modalReturnFocus && modalReturnFocus.focus) modalReturnFocus.focus();
   }
-  function openAdd() {
-    menuMode = 'add'; originalActive = true;
-    form.reset(); clearErrors();
-    form.action = CFG.menuStoreUrl;
-    methodSlot.innerHTML = '';
-    menuIdInput.value = '';
-    modalTitle.textContent = 'Add menu item';
-    $('#menu-active').checked = true;
-    promoDetails.open = false;
-    resetImageState(null);
-    openModal();
-  }
+  const pesoFmt = v => (v === null || v === undefined || v === '') ? '' : '\u20B1' + Number(v).toLocaleString('en-PH', { maximumFractionDigits: 2 });
+
   function openEdit(item) {
-    menuMode = 'edit';
     form.reset(); clearErrors();
-    form.action = CFG.menuStoreUrl + '/' + item.id;
+    form.action = CFG.menuUrl + '/' + item.id;
     methodSlot.innerHTML = '<input type="hidden" name="_method" value="PUT">';
     menuIdInput.value = item.id;
-    modalTitle.textContent = 'Edit menu item';
-    fields.name.value = item.name || '';
-    fields.category.value = item.category || '';
+    $('#menu-item-label').textContent = item.name + (item.category ? ' \u00B7 ' + item.category : '');
     fields.price.value = item.price != null ? item.price : '';
     fields.discounted_price.value = item.discounted_price != null ? item.discounted_price : '';
     fields.discounted_price_20.value = item.discounted_price_20 != null ? item.discounted_price_20 : '';
     fields.discounted_price_10.value = item.discounted_price_10 != null ? item.discounted_price_10 : '';
+    fields.price.placeholder = pesoFmt(item.master_price) ? 'Business price ' + pesoFmt(item.master_price) : '';
+    fields.discounted_price.placeholder = item.master_discounted_price != null ? 'Business ' + pesoFmt(item.master_discounted_price) : 'None';
+    fields.discounted_price_20.placeholder = item.master_d20 != null ? 'Business ' + pesoFmt(item.master_d20) : '';
+    fields.discounted_price_10.placeholder = item.master_d10 != null ? 'Business ' + pesoFmt(item.master_d10) : '';
+    regularFallback = item.master_price != null ? Number(item.master_price) : null;
+    $('#menu-price-note').textContent = 'If you set a regular price for this branch, the discounted prices are used only when you fill them in here; the business discounted prices no longer apply.';
     promoDetails.open = item.discounted_price_20 != null || item.discounted_price_10 != null;
     originalActive = Number(item.is_active) !== 0;
     $('#menu-active').checked = originalActive;
-    resetImageState(item.image);
+    // The owner hid this item everywhere: the branch cannot switch it back on.
+    const locked = Number(item.master_hidden) === 1;
+    activeRow.hidden = locked;
     openModal();
   }
-  $('#add-menu-btn')?.addEventListener('click', openAdd);
   $$('.edit-menu-btn').forEach(b => b.addEventListener('click', () => openEdit(JSON.parse(b.dataset.item))));
   $('#menu-modal-close').addEventListener('click', closeModal);
   $('#menu-cancel').addEventListener('click', closeModal);
@@ -508,15 +520,14 @@
     let first = null;
     const fail = (key, msg) => { setError(key, msg); if (!first) first = fields[key]; };
     const n = k => fields[k].value === '' ? null : Number(fields[k].value);
-    if (!fields.name.value.trim()) fail('name', 'Enter a product name.');
-    if (!fields.category.value.trim()) fail('category', 'Enter or choose a category.');
     const price = n('price');
-    if (price === null || isNaN(price) || price < 0) fail('price', 'Enter a regular price of 0 or more.');
+    if (price !== null && (isNaN(price) || price < 0)) fail('price', 'Enter a regular price of 0 or more, or leave it blank.');
+    const regular = price !== null ? price : regularFallback;
     [['discounted_price', 'The discounted price'], ['discounted_price_20', 'The 20% price'], ['discounted_price_10', 'The 10% price']].forEach(([k, label]) => {
       const v = n(k);
       if (v === null) return;
       if (isNaN(v) || v < 0) fail(k, label + ' must be 0 or more.');
-      else if (price !== null && v > price) { fail(k, label + ' cannot be higher than the regular price.'); if (k !== 'discounted_price') promoDetails.open = true; }
+      else if (regular !== null && v > regular) { fail(k, label + ' cannot be higher than the regular price.'); if (k !== 'discounted_price') promoDetails.open = true; }
     });
     if (first) first.focus();
     return !first;
@@ -524,44 +535,25 @@
   form.addEventListener('submit', e => {
     e.preventDefault();
     if (!validateMenu()) return;
-    const name = fields.name.value.trim() || 'this menu item';
+    const name = ($('#menu-item-label').textContent || '').split(' \u00B7 ')[0] || 'this menu item';
     const isActive = $('#menu-active').checked;
-    const availabilityChanged = menuMode === 'edit' && isActive !== originalActive;
-    let message = menuMode === 'add' ? 'This item will be added to the cashier menu.' : 'Your changes will be applied to this menu item.';
-    if (availabilityChanged) message += isActive ? ' It will also become available on the cashier menu.' : ' It will also be hidden from the cashier menu.';
-    if (menuMode === 'add' && !isActive) message = 'This item will be added but hidden from the cashier menu.';
-    askConfirm({
-      title: menuMode === 'add' ? 'Add menu item?' : 'Save menu changes?',
-      message, summary: name,
-      confirmText: menuMode === 'add' ? 'Add menu item' : 'Save changes'
-    }, () => { submitting = true; form.submit(); });
+    let message = 'These prices apply to this branch only.';
+    if (!activeRow.hidden && isActive !== originalActive) message += isActive ? ' The item will also become available on the cashier menu.' : ' The item will also be hidden from the cashier menu.';
+    askConfirm({ title: 'Save for this branch?', message, summary: name, confirmText: 'Save changes' }, () => { submitting = true; form.submit(); });
   });
-
-  $$('.delete-menu-form').forEach(f => f.addEventListener('submit', e => {
-    e.preventDefault();
-    askConfirm({
-      title: 'Delete menu item?',
-      message: 'This item will be removed from the menu for every branch. Existing order history stays unchanged. To keep the item but stop selling it, hide it instead.',
-      summary: f.dataset.itemName || 'this menu item',
-      confirmText: 'Delete menu item',
-      danger: true
-    }, () => { submitting = true; f.submit(); });
-  }));
 
   // Re-open the modal after a server-side validation error so nothing typed is lost.
   if (CFG.reopenMenu) {
     const r = CFG.reopenMenu;
-    let payload = null;
-    if (r.id) {
-      const card = document.querySelector('.menu-card[data-id="' + r.id + '"] .edit-menu-btn');
-      if (card) payload = JSON.parse(card.dataset.item);
+    const btn = r.id ? document.querySelector('.menu-card[data-id="' + r.id + '"] .edit-menu-btn') : null;
+    if (btn) {
+      openEdit(JSON.parse(btn.dataset.item));
+      const v = r.values || {};
+      Object.keys(fields).forEach(k => { if (v[k] !== undefined && v[k] !== null) fields[k].value = v[k]; });
+      $('#menu-active').checked = !!v.is_active;
+      if (v.discounted_price_20 || v.discounted_price_10) promoDetails.open = true;
+      Object.keys(r.errors || {}).forEach(k => { if (r.errors[k]) setError(k, r.errors[k]); });
     }
-    if (payload) openEdit(payload); else openAdd();
-    const v = r.values || {};
-    Object.keys(fields).forEach(k => { if (v[k] !== undefined && v[k] !== null) fields[k].value = v[k]; });
-    $('#menu-active').checked = !!v.is_active;
-    if (v.discounted_price_20 || v.discounted_price_10) promoDetails.open = true;
-    Object.keys(r.errors || {}).forEach(k => { if (r.errors[k]) setError(k, r.errors[k]); });
   }
 
   // ───────────────────────── Keyboard ─────────────────────────

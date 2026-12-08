@@ -151,7 +151,11 @@ const BluetoothPrinter = (function () {
         return output;
     }
 
-    const PAPER_WIDTH = 32;
+    // Paper size comes from the branch's printer settings (Settings > Printer):
+    // 58 mm = 32 characters / 260 px logo, 80 mm = 48 characters / 400 px logo.
+    // buildReceipt() sets these from settings.printer before each receipt.
+    let PAPER_WIDTH = 32;
+    let LOGO_MAX_PX = 260;
 
     function padCols(cols, widths) {
         let output = '';
@@ -359,7 +363,7 @@ const BluetoothPrinter = (function () {
 
             return imageToRasterCmd(
                 img,
-                260
+                LOGO_MAX_PX
             );
         } catch (error) {
             console.warn(
@@ -384,6 +388,16 @@ const BluetoothPrinter = (function () {
         const push = (...arrays) => {
             parts.push(...arrays);
         };
+
+        // Branch printer settings: paper width (58 / 80 mm).
+        const printerCfg = (settings && settings.printer) || {};
+        if (Number(printerCfg.paper_width) === 80) {
+            PAPER_WIDTH = 48;
+            LOGO_MAX_PX = 400;
+        } else {
+            PAPER_WIDTH = 32;
+            LOGO_MAX_PX = 260;
+        }
 
         push(INIT);
 
@@ -467,8 +481,18 @@ const BluetoothPrinter = (function () {
             cmd(LF)
         );
 
+        // Marks a copy printed later from the Orders or Served page.
+        if (order.reprint) {
+            push(ALIGN_CTR, BOLD_ON);
+            push(encode('*** REPRINT ***'), cmd(LF));
+            push(BOLD_OFF, ALIGN_LEFT);
+        }
+
         // Order information
-        const now = new Date();
+        // A reprint shows the time the order was placed (order.ordered_at, Manila time), not the time of printing.
+        const now = order.ordered_at
+            ? new Date(String(order.ordered_at).replace(' ', 'T') + '+08:00')
+            : new Date();
 
         const dateStr =
             now.toLocaleDateString(
@@ -649,7 +673,7 @@ const BluetoothPrinter = (function () {
 
         // Items
         const COLS = [
-            16,
+            PAPER_WIDTH - 16,
             6,
             10
         ];
@@ -1346,15 +1370,39 @@ const BluetoothPrinter = (function () {
             );
         }
 
-        await sendChunked(
-            _char,
-            bytes
+        // Number of copies comes from Settings > Printer (1 to 3).
+        const copies = Math.min(
+            3,
+            Math.max(
+                1,
+                parseInt(
+                    settings &&
+                    settings.printer &&
+                    settings.printer.copies,
+                    10
+                ) || 1
+            )
         );
+
+        for (let copy = 0; copy < copies; copy++) {
+            if (copy > 0) {
+                // Let the printer finish and cut the previous copy.
+                await new Promise(
+                    resolve => setTimeout(resolve, 600)
+                );
+            }
+
+            await sendChunked(
+                _char,
+                bytes
+            );
+        }
 
         console.log(
             '[Printer] Print job sent —',
             bytes.length,
-            'bytes'
+            'bytes x',
+            copies
         );
 
         return true;

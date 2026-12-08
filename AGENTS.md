@@ -6,7 +6,7 @@
 - This is a Laravel 12 / PHP 8.3 point-of-sale system (`composer.lock` resolves Laravel v12.70.0). It uses Blade views, the Laravel session guard, static per-page CSS/JS in `public/modules/{admin,auth,cashier,shared}/`, and MySQL/MariaDB. Do not introduce React, Vue, a separate API, Sanctum, or another framework unless the user asks for an architectural change.
 - Read `docs/README.md`, `docs/domain-feature-status.md`, and the relevant feature spec before changing behavior. Read only the docs needed for the task.
 - Treat live code as evidence of what works. Treat `docs/` as the record of intended behavior and status. If they disagree, inspect the code and update the docs in the same change. Do not assume a feature exists because other POS systems have it.
-- There are exactly two roles, `admin` and `cashier`. Do not invent roles, inventory, suppliers, customer accounts, or other ERP features unless asked.
+- There are exactly four roles: `superadmin` (the whole system: businesses, branches, accounts; no business, no branch; `/super` only), `owner` (the login of one business; sees all its branches; no branch of its own; `/owner` only), `admin` (manages one branch; at most one active admin per branch) and `cashier` (one branch). Branches belong to a business, and businesses share nothing. Do not invent more roles, inventory, suppliers, customer accounts, or other ERP features unless asked.
 
 ## Find the right context
 
@@ -22,7 +22,8 @@
 | Feature | Code |
 |---|---|
 | Login, logout, password reset | `app/Http/Controllers/Auth/`, `resources/views/auth/`, `User.php` |
-| Branch creation | `Admin/BranchController.php`, `views/admin/branches/`, `config/pos.php` |
+| Owner: dashboard, branches, staff, master menu | `Owner/*Controller.php` (extend `OwnerController`), `Middleware/EnsureOwner.php`, `views/owner/` |
+| Superadmin: businesses, branches and accounts | `Super/*Controller.php` (`BusinessController`, `BranchController`, `AccountController`), `EnsureSuperadmin.php`, `EnsureBranchStaff.php`, `EnsureActiveAccount.php`, `Models/Business.php`, `Models/Branch.php`, `Console/Commands/MakeSuperadmin.php`, `views/super/` |
 | Cashier accounts | `Admin/CashierController.php`, `EnsureAdmin.php`, `views/admin/cashiers/` |
 | POS ordering | `Cashier/HomeController.php`, `Cashier/OrderController.php`, `Support/Pos.php`, `views/cashier/homepage` |
 | Pending / served orders | `Cashier/OrderController.php`, `Cashier/ServedController.php`, `views/cashier/` |
@@ -52,8 +53,8 @@ Stay on the current branch and leave changes uncommitted unless asked. Do not co
 
 ## Branch and role isolation
 
-- Branch scope comes only from `App\Support\Pos::branchId()`. An admin is a branch (`branch_id` equals their own id); a cashier inherits the admin's. Request-supplied IDs may identify a record but never grant access. For order changes verify both the id and the branch: `Order::where('id', $id)->where('branch_id', Pos::branchId())`.
-- Orders, pending and served lists, statistics and reports use the authenticated branch. Any cross-branch view must be admin-only and explicit in the code.
+- Branch scope comes only from `App\Support\Pos::branchId()`. A branch is its own row in `branches` (model `Branch`); an admin or cashier works in the branch in their `branch_id` (older admin rows with no `branch_id` use their own id). Business scope comes from `Pos::businessId()`. Request-supplied IDs may identify a record but never grant access. For order changes verify both the id and the branch: `Order::where('id', $id)->where('branch_id', Pos::branchId())`.
+- Orders, pending and served lists, statistics and reports use the authenticated branch. Any cross-branch view must be explicit in the code and, going forward, superadmin-only. A superadmin and an owner have no branch: `Pos::branchId()` aborts with 403 for them, `EnsureBranchStaff` keeps them off branch pages, and they must never place or change orders.
 - Admin-only routes sit behind `EnsureAdmin`. Protect the route and controller as well as the UI; do not rely on `@if ($role === 'admin')`.
 
 ## POS rules
