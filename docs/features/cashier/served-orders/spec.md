@@ -6,8 +6,8 @@
 ## Current behavior
 
 - `GET /served` lists the branch's served orders with item names, prices and quantities, newest first, plus the business dates present.
-- The list **resets every Monday at 3:00 PM Manila time**: only orders served since the most recent reset are shown, and the reset time is displayed. Older orders stay in the database and in statistics.
-- Times are converted from UTC to Manila; each row also carries its business date (3:00 PM boundary).
+- The list **resets every Monday when the branch's business day starts (3:00 PM Manila time by default, Settings > Hours)**: only orders served since the most recent reset are shown, and the reset time is displayed. Older orders stay in the database and in statistics.
+- Times are converted from UTC to Manila; each row also carries its business date (business-day boundary from the branch's hours).
 
 ## Gaps and acceptance direction
 

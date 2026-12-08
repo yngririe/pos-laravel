@@ -2,6 +2,8 @@
 
 namespace Database\Seeders;
 
+use App\Models\Branch;
+use App\Models\Business;
 use App\Models\Catalog\MenuItem;
 use App\Models\Settings\ReceiptSetting;
 use App\Models\User;
@@ -12,6 +14,10 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        // Everything seeded belongs to the default business (null before the business migration).
+        $businessId = Business::defaultId();
+        $scope      = $businessId ? ['business_id' => $businessId] : [];
+
         // ── Menu (same items/prices as the original dump) ───────────────────
         $menu = [
             ['Eruption',            229, 184, 'eruption.png'],
@@ -27,7 +33,7 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($menu as [$name, $price, $discounted, $image]) {
-            MenuItem::updateOrCreate(['name' => $name], [
+            MenuItem::updateOrCreate(['name' => $name] + $scope, [
                 'price'            => $price,
                 'discounted_price' => $discounted,
                 'category'         => 'sushi',
@@ -46,7 +52,7 @@ class DatabaseSeeder extends Seeder
             ['California Maki x Mango Craze',         160, 'cali_x_mango.png'],
         ];
         foreach ($pairs as [$name, $price, $image]) {
-            MenuItem::updateOrCreate(['name' => $name], [
+            MenuItem::updateOrCreate(['name' => $name] + $scope, [
                 'price'            => $price,
                 'discounted_price' => null,
                 'category'         => 'pick-pair',
@@ -73,8 +79,9 @@ class DatabaseSeeder extends Seeder
                 'password'    => $password,
                 'role'        => 'admin',
                 'status'      => 'active',
-            ]);
+            ] + $scope);
             $admin->update(['branch_id' => $admin->id]);
+            Branch::ensureFor($admin->id, 'Main Branch');
 
             $this->command?->warn("Admin login created ->  username: admin   password: {$password}");
             $this->command?->warn('Change it from the Profile page after your first login.');

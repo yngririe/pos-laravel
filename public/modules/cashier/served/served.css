@@ -465,3 +465,20 @@
   .served-page{height:auto;min-height:0;overflow-y:auto;padding-top:12px;padding-bottom:32px}
   .served-title{margin-bottom:10px}.served-controls{margin-bottom:14px}
 }
+
+/* Manual receipt print button on each served card. */
+.served-print-btn {
+    width: 100%;
+    margin-top: 10px;
+    min-height: 40px;
+    border: 1.5px solid var(--green-100, #1C3924);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--green-100, #1C3924);
+    font: 600 13px 'Poppins', sans-serif;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+}
+.served-print-btn:hover:not(:disabled) { background: var(--green-100, #1C3924); color: #fff; }
+.served-print-btn:disabled { opacity: .6; cursor: progress; }
+

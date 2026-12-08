@@ -1,6 +1,6 @@
 # Architecture
 
-**Reviewed:** 27 November 2026
+**Reviewed:** 27 November 2026 (Branch model section: 7 December 2026)
 
 ## Stack
 
@@ -17,11 +17,12 @@
 | Layer | Location |
 |---|---|
 | Routes | `routes/web.php` (the only route file in use) |
-| Middleware | `auth`, `guest`, `throttle`, and `App\Http\Middleware\EnsureAdmin` (`role === 'admin'`) |
-| Controllers | `app/Http/Controllers/{Auth,Admin,Cashier}/` plus `ProfileController` at the root because both roles use it |
-| Models | `app/Models/Sales/{Order,OrderItem}`, `Catalog/MenuItem`, `Settings/ReceiptSetting`, `User` |
+| Middleware | `auth`, `guest`, `throttle`, and in `App\Http\Middleware`: `EnsureActiveAccount` (signs out disabled accounts/branches), `EnsureSuperadmin` (`/super`), `EnsureBranchStaff` (only `admin` and `cashier` reach the POS pages; a superadmin is sent to `/super`, an owner is refused), `EnsureAdmin` (`role === 'admin'`) |
+| Controllers | `app/Http/Controllers/{Auth,Admin,Cashier,Super}/` plus `ProfileController` at the root because both roles use it |
+| Models | `app/Models/Sales/{Order,OrderItem}`, `Catalog/{MenuItem,BranchMenuItem}`, `Settings/ReceiptSetting`, `Business`, `Branch`, `User` |
 | Helpers | `app/Support/Pos.php` — branch scope, UTC↔Manila time, business-day SQL, shared view data, raw-query helpers, password rule |
-| Views | `resources/views/{admin,auth,cashier,emails,shared}/` |
+| Views | `resources/views/{admin,auth,cashier,emails,shared,super}/` |
+| Commands | `app/Console/Commands/MakeSuperadmin.php` (`php artisan pos:make-superadmin`) |
 | Browser code | `public/modules/<role>/<page>/<page>.{css,js}`, `public/assets/` (images, `escpos_bluetooth.js`, `csrf.js`, `main.js`, `order-notifications.js`, `pwa_register.js`) |
 
 Eloquent infers table names from the class name only, so moving a model between namespaces does not change its table.
@@ -32,7 +33,8 @@ Eloquent infers table names from the class name only, so moving a model between 
 |---|---|
 | `auth.login`, `auth.forgot`, `auth.reset`, `emails.reset-password` | Auth controllers |
 | `cashier.homepage`, `cashier.orders`, `cashier.served` | Cashier controllers |
-| `admin.statistics.index`, `admin.settings.index`, `admin.cashiers.create`, `admin.branches.create` | Admin controllers |
+| `admin.statistics.index`, `admin.settings.index`, `admin.cashiers.create` | Admin controllers |
+| `super.layout`, `super.dashboard`, `super.account`, `super.branches.{index,form}`, `super.accounts.{index,form}` | Superadmin controllers |
 | `shared.profile`, `shared.pos-shell` | `ProfileController`, `/home` route |
 
 ## Uploads
@@ -43,11 +45,24 @@ Uploads were deliberately **not** moved to `storage/app/public` with `storage:li
 
 ## Time
 
-Everything is stored in UTC and shown in `Asia/Manila`. The business day starts at **3:00 PM Manila time** (see [order flow decisions](order-flow-decisions.md)). Use the `Pos` helpers; do not use `DATE(created_at)`.
+Everything is stored in UTC and shown in `Asia/Manila`. The business day starts when the branch opens (**3:00 PM Manila time** unless Settings > Hours says otherwise; `App\Support\BranchSettings`, see [order flow decisions](order-flow-decisions.md)). Use the `Pos` helpers; do not use `DATE(created_at)`.
 
 ## Branch model
 
-An admin account is a branch (`branch_id` equals the admin's own `id`). Cashiers copy their admin's `branch_id`. `Pos::branchId()` is the only source of branch scope.
+An admin account owns a branch (`branch_id` equals the admin's own `id`). Cashiers copy their admin's `branch_id`. `Pos::branchId()` is the only source of branch scope.
+
+Since 7 December 2026 branches also have their own table (`branches`, model `App\Models\Branch`) with the same ids. `Pos::branchName()` reads `branches.name` and falls back to the legacy `users.branch_name` when the table does not exist yet. The superadmin works only in the `/super` area (see [superadmin spec](features/superadmin/branches-and-accounts/spec.md)); `EnsureBranchStaff` keeps them out of the POS pages and `EnsureAdmin` still only lets `admin` through.
+
+## Business model
+
+Since 7 December 2026 (task 1 of the business-level revision) the hierarchy is: **superadmin** (no business, no branch) → **business** (table `businesses`, model `Business`, e.g. Twist & Roll, with an `owner` login) → **branch** (`branches.business_id`) → **admin** (one active admin per branch) and **cashiers**. A business owns its branches, staff and master menu (`menu_items.business_id`); a branch can differ from that menu through `branch_menu_items` (availability and prices). Businesses share nothing.
+
+- `Pos::branchId()` returns the branch of an `admin` or `cashier` (`User::branchScopeId()`). For a superadmin or an owner it aborts with 403 instead of returning `0`: branch pages are closed to them, so reaching it is a bug and must fail loudly. `Pos::businessId()` returns the user's `business_id` (or their branch's); null for a superadmin and before the migration.
+- `Business::schemaReady()` is true once the business migrations ran; code that writes `business_id` checks it so the app keeps working before `php artisan migrate`.
+- `User::signInError()` also blocks an owner whose business is disabled, an owner with no business, and staff whose business is disabled.
+- The superadmin manages businesses, branches and accounts at `/super` (a business is created together with its owner login; a branch is created inside a business).
+- The owner works at `/owner` (`EnsureOwner`): a dashboard of this business's branches, branches, staff and the master menu; every `Owner\*` controller extends `OwnerController`, which scopes by `Pos::businessId()` and 404s records of another business.
+- Not built yet: per-business filtering of the menu, orders, statistics and exports, and the branch menu override screens and prices in `Pos::menu()` (see [overhaul plan](POS_OVERHAUL_PLAN.md)). Until that filtering exists, do not create a second business.
 
 ## Browser shell
 

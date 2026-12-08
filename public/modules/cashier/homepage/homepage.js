@@ -690,6 +690,21 @@
             return;
         }
 
+        // Branch printer settings (Settings > Printer): auto-print on/off, paper width, copies.
+        const settings =
+            await fetchReceiptSettings();
+
+        if (
+            settings.printer &&
+            settings.printer.auto_print === false
+        ) {
+            console.log(
+                '[Printer] Auto-print is off for this branch.'
+            );
+
+            return;
+        }
+
         try {
             // Page navigation destroys the old GATT connection,
             // so restore it before printing.
@@ -700,9 +715,6 @@
 
                 await BluetoothPrinter.reconnect();
             }
-
-            const settings =
-                await fetchReceiptSettings();
 
             await BluetoothPrinter.print(
                 orderPayload,

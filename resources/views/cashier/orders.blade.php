@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -185,6 +185,7 @@
                                 data-discount="<?= $o['discount'] ?>"
                                 data-items="<?= htmlspecialchars(json_encode($itemsJson), ENT_QUOTES) ?>"
                             >Edit</button>
+                            <button type="button" class="print-order-btn" data-print-order="<?= $o['id'] ?>">Print receipt</button>
                             <button class="void-order-btn"
                                 data-id="<?= $o['id'] ?>"
                                 data-label="<?= htmlspecialchars($orderLabel) ?>"
@@ -360,6 +361,8 @@
     </div>
 </div>
 
+<script>window.ORDER_RECEIPT_URL = @json(url('/orders/__ID__/receipt')); window.RECEIPT_SETTINGS_URL = @json(route('receipt.settings'));</script>
+<script src="{{ asset('assets/js/manual-print.js?v=20261208-print1') }}"></script>
 <script src="<?= $base_url ?>modules/cashier/orders/orders.js?v=20261207-disc1"></script>
  <script src="/assets/js/pwa_register.js?v=20261015-xpad1"></script>
 <?php if ($role === 'cashier'): ?>

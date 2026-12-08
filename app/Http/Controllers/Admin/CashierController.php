@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Business;
 use App\Models\User;
 use App\Support\Pos;
 use Illuminate\Http\Request;
@@ -49,7 +50,7 @@ class CashierController extends Controller
             'status'    => 'active',
             'role'      => 'cashier',
             'branch_id' => Pos::branchId(),
-        ]);
+        ] + (Business::schemaReady() ? ['business_id' => Pos::requireBusinessId()] : []));
 
         return back()->with('success', 'Cashier account created. Give them the username and password to log in.');
     }

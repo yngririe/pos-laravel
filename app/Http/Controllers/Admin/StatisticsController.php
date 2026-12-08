@@ -3,13 +3,14 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\BranchSettings;
 use App\Support\Pos;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 /**
- * Admin-only. The live business window is 3:00 PM -> 2:00 AM Manila time.
- * Records are grouped under the calendar date on which that 3:00 PM shift started.
+ * Admin-only. The live business window follows the branch's Settings > Hours (default 3:00 PM -> 2:00 AM Manila time).
+ * Records are grouped under the calendar date on which that shift started.
  */
 class StatisticsController extends Controller
 {
@@ -24,6 +25,8 @@ class StatisticsController extends Controller
         $BIZ_DATE  = Pos::bizDate();
         $BIZ_YEAR  = Pos::bizYear();
         $BIZ_MONTH = Pos::bizMonth();
+        $SHIFT     = Pos::bizShift();   // this branch's business-day start (Settings > Hours)
+        $SHIFT_O   = Pos::bizShift(null, 'o.created_at'); // same, for the subqueries that alias orders as o
 
         $nowPht = Carbon::now(Pos::TZ);
 
@@ -41,15 +44,13 @@ class StatisticsController extends Controller
         ];
         $year_range = range(2026, 2036);
 
-        // Live shift: 3:00 PM through 1:59:59 AM. From 2:00 AM until 2:59:59 PM
-        // the live finance panel is closed/reset; the completed shift remains in Sales Archive.
-        $business_open = $nowPht->hour >= 15 || $nowPht->hour < 5;
-        $bizNow = $nowPht->copy();
-
-        if ($nowPht->hour < 5) {
-            $bizNow->subDay();
-        }
-        $today = $bizNow->format('Y-m-d');
+        // Live shift: from the branch's opening time until closing (plus a short grace period for
+        // end-of-shift paperwork), as set in Settings > Hours. Outside it the live finance panel is
+        // closed/reset; the completed shift remains in Sales Archive.
+        $shift         = BranchSettings::state($branch_id, $nowPht);
+        $business_open = $shift['open'];
+        $today         = $shift['date'];
+        $day_start_label = BranchSettings::startLabel($branch_id);
 
         // ── Dashboard ──────────────────────────────────────────────────────
         $emptyTodayData = ['c' => 0, 's' => 0, 'cash_sales' => 0, 'gcash_sales' => 0];
@@ -97,6 +98,11 @@ class StatisticsController extends Controller
             GROUP BY oi.name,oi.menu_item_id ORDER BY total_qty DESC LIMIT 3
         ", [$selected_year, $selected_month]);
 
+        // Menu rows are per business; order rows are per branch.
+        $businessId = Pos::requireBusinessId();
+        $menuScope  = $businessId ? ' AND m.business_id = ?' : '';
+        $menuBind   = $businessId ? [$businessId] : [];
+
         $least_items = Pos::all("
             SELECT
                 m.id AS menu_item_id,
@@ -114,14 +120,14 @@ class StatisticsController extends Controller
             FROM menu_items m
             LEFT JOIN order_items oi ON oi.menu_item_id = m.id
             LEFT JOIN orders o ON o.id = oi.order_id
-            WHERE m.is_active = 1
+            WHERE m.is_active = 1{$menuScope}
             GROUP BY m.id, m.name
             ORDER BY total_qty ASC, m.name ASC
             LIMIT 3
-        ", [$selected_year, $selected_month, $branch_id]);
+        ", array_merge([$selected_year, $selected_month, $branch_id], $menuBind));
 
         $img_map = [];
-        foreach (Pos::all('SELECT id, image FROM menu_items') as $row) {
+        foreach (Pos::all('SELECT id, image FROM menu_items' . ($businessId ? ' WHERE business_id = ?' : ''), $menuBind) as $row) {
             $img_map[$row['id']] = $row['image'];
         }
 
@@ -135,14 +141,14 @@ class StatisticsController extends Controller
         ", [$chart_year, $chart_month]);
 
         $weekly_raw = array_reverse(Pos::all("
-            SELECT YEARWEEK(CONVERT_TZ(created_at,'+00:00','+08:00') - INTERVAL 15 HOUR, 1) as yw,
+            SELECT YEARWEEK(CONVERT_TZ(created_at,'+00:00','+08:00') - {$SHIFT}, 1) as yw,
                    MIN($BIZ_DATE) as week_start,
                    MAX($BIZ_DATE) as week_end,
                    COALESCE(SUM(total),0) as total_sales,
                    COUNT(*) as order_count
             FROM orders
             WHERE status = 'served' $BRANCH_ONLY
-            GROUP BY YEARWEEK(CONVERT_TZ(created_at,'+00:00','+08:00') - INTERVAL 15 HOUR, 1)
+            GROUP BY YEARWEEK(CONVERT_TZ(created_at,'+00:00','+08:00') - {$SHIFT}, 1)
             ORDER BY yw DESC LIMIT 5
         "));
 
@@ -211,21 +217,21 @@ class StatisticsController extends Controller
                 SELECT days.business_date,
                        COALESCE((SELECT d.petty_cash FROM daily_cash_records d WHERE d.branch_id=? AND d.business_date=days.business_date LIMIT 1),0) as petty_cash,
                        COALESCE((SELECT SUM(e.amount) FROM daily_expenses e WHERE e.branch_id=? AND e.business_date=days.business_date),0) as expense,
-                       COALESCE((SELECT SUM(CASE WHEN o.payment_method='cash' THEN o.total WHEN o.payment_method='split' THEN o.total - COALESCE(o.gcash_amount,0) ELSE 0 END) FROM orders o WHERE o.branch_id=? AND o.status='served' AND DATE(CONVERT_TZ(o.created_at,'+00:00','+08:00') - INTERVAL 15 HOUR)=days.business_date),0) as cash_sales,
-                       COALESCE((SELECT SUM(CASE WHEN o.payment_method='gcash' THEN o.total WHEN o.payment_method='split' THEN COALESCE(o.gcash_amount,0) ELSE 0 END) FROM orders o WHERE o.branch_id=? AND o.status='served' AND DATE(CONVERT_TZ(o.created_at,'+00:00','+08:00') - INTERVAL 15 HOUR)=days.business_date),0) as gcash_sales,
-                       COALESCE((SELECT SUM(o.total) FROM orders o WHERE o.branch_id=? AND o.status='served' AND DATE(CONVERT_TZ(o.created_at,'+00:00','+08:00') - INTERVAL 15 HOUR)=days.business_date),0) as total_sales
+                       COALESCE((SELECT SUM(CASE WHEN o.payment_method='cash' THEN o.total WHEN o.payment_method='split' THEN o.total - COALESCE(o.gcash_amount,0) ELSE 0 END) FROM orders o WHERE o.branch_id=? AND o.status='served' AND DATE(CONVERT_TZ(o.created_at,'+00:00','+08:00') - {$SHIFT_O})=days.business_date),0) as cash_sales,
+                       COALESCE((SELECT SUM(CASE WHEN o.payment_method='gcash' THEN o.total WHEN o.payment_method='split' THEN COALESCE(o.gcash_amount,0) ELSE 0 END) FROM orders o WHERE o.branch_id=? AND o.status='served' AND DATE(CONVERT_TZ(o.created_at,'+00:00','+08:00') - {$SHIFT_O})=days.business_date),0) as gcash_sales,
+                       COALESCE((SELECT SUM(o.total) FROM orders o WHERE o.branch_id=? AND o.status='served' AND DATE(CONVERT_TZ(o.created_at,'+00:00','+08:00') - {$SHIFT_O})=days.business_date),0) as total_sales
                 FROM (
                     SELECT business_date FROM daily_cash_records WHERE branch_id=?
                     UNION
                     SELECT business_date FROM daily_expenses WHERE branch_id=?
                     UNION
-                    SELECT DATE(CONVERT_TZ(created_at,'+00:00','+08:00') - INTERVAL 15 HOUR) as business_date FROM orders WHERE branch_id=? AND status='served'
+                    SELECT DATE(CONVERT_TZ(created_at,'+00:00','+08:00') - {$SHIFT}) as business_date FROM orders WHERE branch_id=? AND status='served'
                 ) days
                 WHERE YEAR(days.business_date)=? AND MONTH(days.business_date)=?
                 ORDER BY days.business_date DESC
             ", [$branch_id, $branch_id, $branch_id, $branch_id, $branch_id, $branch_id, $branch_id, $branch_id, $selected_year, $selected_month]);
 
-            // The active shift stays in the live panel. It becomes part of Files/Sales Archive after closing at 2:00 AM.
+            // The active shift stays in the live panel. It becomes part of Files/Sales Archive after the branch closes.
             if ($business_open) {
                 $sales_archive = array_values(array_filter($sales_archive, fn ($row) => $row['business_date'] !== $today));
             }
@@ -312,7 +318,7 @@ class StatisticsController extends Controller
         $bar_json     = json_encode($bar_data);
 
         return view('admin.statistics.index', $shared + compact(
-            'today', 'business_open', 'today_data', 'today_cash_record', 'today_expenses', 'today_expense_total', 'today_total_money', 'monthly', 'best_items', 'least_items', 'img_map',
+            'today', 'shift', 'day_start_label', 'business_open', 'today_data', 'today_cash_record', 'today_expenses', 'today_expense_total', 'today_total_money', 'monthly', 'best_items', 'least_items', 'img_map',
             'daily_data', 'weekly_raw', 'monthly_trend',
             'annual_by_month', 'annual_total', 'voids_by_month', 'sales_days_by_month', 'sales_archive',
             'section_orders', 'section_stats', 'high_date', 'low_date', 'bar_data',

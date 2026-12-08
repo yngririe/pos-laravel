@@ -16,18 +16,16 @@ class ReceiptSetting extends Model
 
     protected $fillable = [
         'branch_id',
-        'store_name', 'logo_path', 'store_address', 'store_contact', 'fb_page_url', 'store_tin',
+        'store_name', 'logo_path', 'store_address',
         'receipt_header', 'receipt_footer',
         'show_discount', 'show_cashier', 'show_order_type', 'show_payment_type', 'show_beeper',
-        'dark_mode',
     ];
 
     /** Columns copied into a branch's own row. */
     private const COLUMNS = [
-        'store_name', 'logo_path', 'store_address', 'store_contact', 'fb_page_url', 'store_tin',
+        'store_name', 'logo_path', 'store_address',
         'receipt_header', 'receipt_footer',
         'show_discount', 'show_cashier', 'show_order_type', 'show_payment_type', 'show_beeper',
-        'dark_mode',
     ];
 
     /** True once migration 2026_12_08_000001 has run. Without it, one shared row (id = 1) is used. */
@@ -45,9 +43,6 @@ class ReceiptSetting extends Model
             'store_name'        => 'Twist & Roll',
             'logo_path'         => self::DEFAULT_LOGO,
             'store_address'     => '',
-            'store_contact'     => '',
-            'fb_page_url'       => '',
-            'store_tin'         => '',
             'receipt_header'    => '',
             'receipt_footer'    => 'Thank you for dining with us!',
             'show_discount'     => 1,
@@ -55,7 +50,6 @@ class ReceiptSetting extends Model
             'show_order_type'   => 1,
             'show_payment_type' => 1,
             'show_beeper'       => 1,
-            'dark_mode'         => 0,
             'updated_at'        => null,
         ];
     }

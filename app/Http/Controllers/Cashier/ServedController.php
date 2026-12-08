@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Cashier;
 
 use App\Http\Controllers\Controller;
+use App\Support\BranchSettings;
 use App\Support\Pos;
 use Carbon\Carbon;
 
@@ -13,15 +14,16 @@ class ServedController extends Controller
         $branch_id = Pos::branchId();
         $now       = Carbon::now(Pos::TZ);
 
-        // The served list resets every Monday at 3:00 PM (Manila time).
-        $lastReset = $now->copy()->startOfWeek(Carbon::MONDAY)->setTime(15, 0, 0);
+        // The served list resets every Monday when the business day starts (3:00 PM unless the
+        // branch set other hours in Settings > Hours), Manila time.
+        $lastReset = $now->copy()->startOfWeek(Carbon::MONDAY)->addMinutes(BranchSettings::dayStartMinutes($branch_id));
         if ($now->lt($lastReset)) {
             $lastReset->subDays(7);
         }
         $reset_datetime = $lastReset->format('Y-m-d H:i:s');                    // shown to the user (Manila)
         $resetUtc       = $lastReset->copy()->utc()->format('Y-m-d H:i:s');     // compared with served_at (UTC)
 
-        $bizDate = Pos::bizDate('o.served_at');
+        $bizDate = Pos::bizDate('o.served_at', 'o.branch_id');
 
         $served_orders = Pos::all("
             SELECT o.*,

@@ -5,11 +5,11 @@
 
 ## Current behavior
 
-- `GET /login` shows the login page; `POST /login` (throttled 10/min) signs in with **username + password** through `Auth::attempt`, regenerates the session, and redirects to `home`. A failure returns "Invalid username or password."
+- `GET /login` shows the login page; `POST /login` (throttled 10/min) signs in with **username + password** through `Auth::attempt`, regenerates the session, and redirects by role: superadmin to `/super`, owner to `/owner`, admin and cashier to `home`. A failure returns "Invalid username or password."
 - `GET /logout` signs out, invalidates the session and CSRF token, and redirects to login. It is a GET on purpose because the navbar buttons use `window.location.href`.
 - `GET /` redirects to `home` when signed in, otherwise to `login`.
 - Login and reset pages are guest-only. Everything else is behind `auth`.
-- Two roles exist: `admin` and `cashier`. `users.status` is stored but **not checked at login**.
+- Four roles exist: `superadmin`, `owner`, `admin` and `cashier`. Sign-in is refused (and an open session ends on the next request, via `EnsureActiveAccount`) when `users.status` is not `active`, when the user's branch is disabled, or when their business is disabled (`User::signInError()`).
 
 ## Gaps and acceptance direction
 

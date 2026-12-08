@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Cashier;
 
 use App\Http\Controllers\Controller;
 use App\Models\Sales\Order;
-use App\Models\Catalog\MenuItem;
+use App\Support\BranchMenu;
 use App\Support\Pos;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -227,7 +227,7 @@ class OrderController extends Controller
         if (empty($data['items']) || !is_array($data['items'])) {
             return $this->fail('No items');
         }
-        $priced = $this->priceItems($data['items'], $orderType);
+        $priced = $this->priceItems($data['items'], $orderType, $order->items()->pluck('menu_item_id')->all());
         if ($priced === null) {
             return $this->fail('One or more order items are invalid.');
         }
@@ -288,6 +288,49 @@ class OrderController extends Controller
             'diff'          => $diff,
             'refund_amount' => max(0, -$diff),
         ]);
+    }
+
+    /**
+     * One of this branch's pending or served orders in the shape the receipt printer expects
+     * (same fields as the payload sent when an order is placed). Used by the manual Print button on
+     * the Orders and Served pages. Voided orders and other branches' orders return 404.
+     */
+    public function receipt(int $order): JsonResponse
+    {
+        $row = Pos::one("SELECT * FROM orders WHERE id = ? AND branch_id = ? AND status IN ('pending', 'served') LIMIT 1", [$order, Pos::branchId()]);
+        if (!$row) {
+            return response()->json(['success' => false, 'message' => 'Order not found.'], 404);
+        }
+
+        $items = array_map(fn (array $i) => [
+            'id'         => $i['menu_item_id'] !== null ? (int) $i['menu_item_id'] : null,
+            'name'       => $i['name'],
+            'price'      => (float) $i['price'],
+            'qty'        => (int) $i['quantity'],
+            'order_type' => $i['order_type'] ?: $row['order_type'],
+        ], Pos::all('SELECT menu_item_id, name, price, quantity, order_type FROM order_items WHERE order_id = ? ORDER BY id', [$order]));
+
+        $num = fn ($v) => $v === null ? null : (float) $v;
+
+        return response()->json(['success' => true, 'order' => [
+            'beeper_number'   => $row['beeper_number'] !== null ? (int) $row['beeper_number'] : null,
+            'customer_name'   => $row['customer_name'],
+            'pickup_time'     => $row['pickup_time'] ? substr((string) $row['pickup_time'], 0, 5) : null,
+            'notes'           => $row['notes'],
+            'order_type'      => $row['order_type'],
+            'payment_method'  => $row['payment_method'],
+            'amount_paid'     => $num($row['amount_paid']),
+            'cash_amount'     => $num($row['cash_amount']),
+            'gcash_amount'    => $num($row['gcash_amount']),
+            'gcash_reference' => $row['gcash_reference'] ?? null,
+            'subtotal'        => $num($row['subtotal']),
+            'discount'        => $num($row['discount']),
+            'total'           => $num($row['total']),
+            'change_amount'   => $num($row['change_amount']),
+            'items'           => $items,
+            'ordered_at'      => Pos::local($row['created_at']), // Manila time, printed as the receipt date
+            'reprint'         => true,
+        ]]);
     }
 
     /** Pending orders created by an admin, used by cashier in-app notifications. */
@@ -368,36 +411,35 @@ class OrderController extends Controller
         return [$pickupTime, $notes === '' ? null : $notes, null];
     }
 
-    private function priceItems(array $items, string $orderType = ''): ?array
+    /** @param array $keepIds menu item ids already on the order being edited (may be hidden by now) */
+    private function priceItems(array $items, string $orderType = '', array $keepIds = []): ?array
     {
         // Only Dine in / Take out orders carry a per-item type; each item may be either one.
         $perItem = in_array($orderType, ['dine-in', 'take-out'], true);
 
         $ids = collect($items)->pluck('id')->filter()->map(fn ($id) => (int) $id)->unique()->values();
-        $menu = MenuItem::whereIn('id', $ids)->get()->keyBy('id');
+        // Only items this branch can sell, at this branch's prices: an id from another business, or
+        // one the branch hides, is treated as unknown. The price is copied onto order_items below,
+        // so later price changes never touch an existing order.
+        $menu = BranchMenu::sellableById(Pos::branchId(), Pos::requireBusinessId(), $ids->all(), $keepIds);
         $priced = [];
         foreach ($items as $item) {
             $id = (int) ($item['id'] ?? 0);
             $qty = (int) ($item['qty'] ?? 0);
-            $menuItem = $menu->get($id);
+            $menuItem = $menu[$id] ?? null;
             if (!$menuItem || $qty < 1) return null;
             $itemType = null;
             if ($perItem) {
                 $itemType = (string) ($item['order_type'] ?? $orderType);
                 if (!in_array($itemType, ['dine-in', 'take-out'], true)) return null;
             }
-            [$d20, $d10] = Pos::fixedDiscounts([
-                'price' => $menuItem->price,
-                'category' => $menuItem->category,
-                'discounted_price_20' => $menuItem->discounted_price_20,
-                'discounted_price_10' => $menuItem->discounted_price_10,
-            ]);
+            [$d20, $d10] = Pos::fixedDiscounts($menuItem);
             $priced[] = [
                 'd20' => $d20,
                 'd10' => $d10,
-                'menu_item_id' => $menuItem->id,
-                'name' => $menuItem->name,
-                'price' => (float) $menuItem->price,
+                'menu_item_id' => (int) $menuItem['id'],
+                'name' => $menuItem['name'],
+                'price' => (float) $menuItem['price'],
                 'quantity' => $qty,
                 'order_type' => $itemType,
             ];

@@ -1,0 +1,92 @@
+/* Superadmin area. Same Twist & Roll look as the rest of the POS (cream, green, gold). */
+:root {
+    --sa-cream: #FEFCE0;
+    --sa-field: #F3F2D7;
+    --sa-line: #e0ddce;
+    --sa-line-strong: #dbd8c8;
+    --sa-green: #1C3924;
+    --sa-green-hover: #245a42;
+    --sa-gold: #C8A84B;
+    --sa-text: #2C2C1A;
+    --sa-muted: #7A7A5A;
+    --sa-danger: #C0392B;
+    --sa-gap: 16px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'DM Sans', sans-serif; background: var(--sa-cream); color: var(--sa-text); min-height: 100vh; }
+a { color: var(--sa-green); }
+
+.sa-header { background: var(--sa-green); color: #fff; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; }
+.sa-brand { display: flex; align-items: center; gap: 10px; font-family: 'DM Serif Display', serif; font-size: 20px; color: #fff; text-decoration: none; }
+.sa-brand img { height: 34px; width: auto; border-radius: 6px; background: var(--sa-cream); padding: 2px 6px; }
+.sa-nav { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
+.sa-nav a { color: #e7e4c3; text-decoration: none; font-size: 14px; font-weight: 500; padding: 8px 14px; border-radius: 999px; }
+.sa-nav a:hover { background: rgba(255,255,255,.12); }
+.sa-nav a.is-active { background: var(--sa-gold); color: var(--sa-green); font-weight: 600; }
+.sa-user { display: flex; align-items: center; gap: 12px; font-size: 13px; color: #e7e4c3; }
+.sa-user a { color: #fff; }
+
+.sa-main { max-width: 1100px; margin: 0 auto; padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 24px; }
+.sa-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.sa-head h1 { font-family: 'DM Serif Display', serif; font-weight: 400; font-size: 28px; color: var(--sa-green); }
+.sa-head p { font-size: 14px; color: var(--sa-muted); margin-top: 4px; }
+
+.sa-alert { padding: 12px 16px; border-radius: 10px; font-size: 14px; font-weight: 500; }
+.sa-alert--ok { background: #e8f4ec; color: #1c6b38; border: 1px solid #b0ddbf; }
+.sa-alert--err { background: #fde8e8; color: var(--sa-danger); border: 1px solid #f5b7b1; }
+.sa-alert ul { margin: 6px 0 0 18px; font-weight: 400; }
+
+.sa-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--sa-gap); }
+.sa-card { background: #fff; border: 1px solid var(--sa-line); border-radius: 18px; padding: 20px; }
+.sa-card .num { font-family: 'DM Serif Display', serif; font-size: 34px; color: var(--sa-green); line-height: 1.1; }
+.sa-card .lbl { font-size: 13px; color: var(--sa-muted); margin-top: 6px; }
+
+.sa-panel { background: #fff; border: 1px solid var(--sa-line); border-radius: 18px; padding: 24px; }
+.sa-panel h2 { font-size: 16px; font-weight: 600; color: var(--sa-green); margin-bottom: 4px; }
+.sa-panel .sub { font-size: 13px; color: var(--sa-muted); margin-bottom: 16px; }
+.sa-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.sa-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 18px; border-radius: 999px; border: 1px solid var(--sa-green); background: var(--sa-green); color: #fff; font: 600 14px 'DM Sans', sans-serif; cursor: pointer; text-decoration: none; min-height: 40px; }
+.sa-btn:hover { background: var(--sa-green-hover); }
+.sa-btn--ghost { background: transparent; color: var(--sa-green); }
+.sa-btn--ghost:hover { background: var(--sa-field); }
+.sa-btn--danger { background: transparent; color: var(--sa-danger); border-color: #e3b1ab; }
+.sa-btn--danger:hover { background: #fde8e8; }
+.sa-btn--sm { padding: 6px 12px; font-size: 13px; min-height: 32px; }
+
+.sa-table-wrap { overflow-x: auto; background: #fff; border: 1px solid var(--sa-line); border-radius: 18px; }
+.sa-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.sa-table th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--sa-muted); font-weight: 600; padding: 14px 16px; border-bottom: 1px solid var(--sa-line); white-space: nowrap; }
+.sa-table td { padding: 14px 16px; border-bottom: 1px solid #f0eedb; vertical-align: middle; }
+.sa-table tr:last-child td { border-bottom: 0; }
+.sa-table .row-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.sa-table .muted { color: var(--sa-muted); font-size: 13px; }
+.sa-empty { padding: 32px; text-align: center; color: var(--sa-muted); font-size: 14px; }
+
+.sa-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.sa-badge--on { background: #e8f4ec; color: #1c6b38; }
+.sa-badge--off { background: #f1e3e1; color: var(--sa-danger); }
+.sa-badge--role { background: var(--sa-field); color: var(--sa-green); }
+
+.sa-form { display: flex; flex-direction: column; gap: 18px; max-width: 560px; }
+.sa-form--wide { max-width: none; }
+.sa-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sa-gap); }
+.sa-field { display: flex; flex-direction: column; gap: 6px; }
+.sa-field[hidden] { display: none; }
+.sa-field label { font-size: 13px; font-weight: 500; color: var(--sa-muted); }
+.sa-field input, .sa-field select { width: 100%; padding: 11px 14px; min-height: 44px; border: 1px solid var(--sa-line-strong); border-radius: 10px; background: var(--sa-field); color: var(--sa-text); font: 400 14px 'DM Sans', sans-serif; outline: none; }
+.sa-field input:focus, .sa-field select:focus { border-color: var(--sa-gold); box-shadow: 0 0 0 3px rgba(200,168,75,.2); }
+.sa-field input[readonly] { opacity: .7; }
+.sa-field .hint { font-size: 12px; color: var(--sa-muted); }
+.sa-field .err { font-size: 12px; color: var(--sa-danger); }
+.sa-check { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.sa-check input { width: 18px; height: 18px; accent-color: var(--sa-green); }
+
+.sa-filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.sa-filters .sa-field { min-width: 170px; }
+
+@media (max-width: 640px) {
+    .sa-main { padding: 20px 14px 40px; }
+    .sa-header { padding: 12px 14px; }
+    .sa-panel { padding: 18px; }
+}

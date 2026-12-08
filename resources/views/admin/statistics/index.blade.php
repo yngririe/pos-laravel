@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -157,7 +157,7 @@
                 <h2 class="section-view__title">Sales</h2>
                 <div class="section-view__date">
                     <img src="<?= $base_url ?>assets/images/calendar_icon.png" class="date-icon">
-                    <?= $months_list[$selected_month] ?> <?= $selected_year ?> · Business days start at 3:00 PM
+                    <?= $months_list[$selected_month] ?> <?= $selected_year ?> · Business days start at <?= htmlspecialchars($day_start_label) ?>
                 </div>
             </div>
 
@@ -435,9 +435,9 @@
             <div class="finance-overview__header">
                 <div>
                     <p class="overview-label">Today’s Business Day</p>
-                    <div class="finance-date"><?= date('F j, Y', strtotime($today)) ?> · 3:00 PM to next day 5:00 AM</div>
+                    <div class="finance-date"><?= date('F j, Y', strtotime($today)) ?> · <?php if ($shift['closed_today']): ?>Closed today (see Settings &gt; Hours)<?php else: ?><?= htmlspecialchars($shift['opens']) ?> to <?= $shift['ends_next_day'] ? 'next day ' : '' ?><?= htmlspecialchars($shift['ends']) ?><?php endif; ?></div>
                 </div>
-                <?php if (!$business_open): ?><span class="finance-closed">Business Closed · New day starts at 3:00 PM</span><?php elseif (session('cash_record_saved')): ?><span class="finance-saved">Added ₱<?= number_format((float) session('petty_cash_added', 0), 0) ?> · Petty cash is now ₱<?= number_format((float) session('petty_cash_total', 0), 0) ?></span><?php elseif (session('expense_added')): ?><span class="finance-saved">Expense added</span><?php endif; ?>
+                <?php if (!$business_open): ?><span class="finance-closed">Business Closed · New day starts at <?= htmlspecialchars($day_start_label) ?></span><?php elseif (session('cash_record_saved')): ?><span class="finance-saved">Added ₱<?= number_format((float) session('petty_cash_added', 0), 0) ?> · Petty cash is now ₱<?= number_format((float) session('petty_cash_total', 0), 0) ?></span><?php elseif (session('expense_added')): ?><span class="finance-saved">Expense added</span><?php endif; ?>
             </div>
             <div class="finance-grid">
                 <div class="finance-card finance-card--editable finance-card--cash-entry">
@@ -846,7 +846,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js?v=20261015-xpad1"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js?v=20261015-xpad1"></script>
-<script src="<?= $base_url ?>modules/admin/statistics/statistics.js?v=20261207-split1"></script>
+<script src="<?= $base_url ?>modules/shared/excel-export.js?v=20261208-excel1"></script>
+<script src="<?= $base_url ?>modules/admin/statistics/statistics.js?v=20261208-excel1"></script>
 <script src="/assets/js/pwa_register.js?v=20261015-xpad1"></script>
 
 </body>
