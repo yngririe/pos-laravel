@@ -148,6 +148,15 @@
         btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
     });
 
+    // ── Error toast (replaces alert()) ─────────────────────
+    function toastError(message, fallback) {
+        let msg = message || fallback || 'Something went wrong.';
+        if (msg === 'beeper_in_use') msg = 'Beeper number is currently in use.';
+        window.showToast(msg, 'error');
+        // Stale page (another device already served/voided it): refresh so the card disappears.
+        if (/no longer pending/i.test(msg)) setTimeout(() => location.reload(), 1800);
+    }
+
     // ── MARK AS SERVED ─────────────────────────────────────
     function markServed(btn) {
         const card    = btn.closest('.order-card');
@@ -165,10 +174,10 @@
                 setTimeout(() => { card.remove(); applyPagination(); }, 300);
             } else {
                 btn.disabled = false; btn.textContent = 'Mark as served';
-                alert('Failed: ' + (data.message || 'Unknown error'));
+                toastError(data.message);
             }
         })
-        .catch(() => { btn.disabled = false; btn.textContent = 'Mark as served'; alert('Network error.'); });
+        .catch(() => { btn.disabled = false; btn.textContent = 'Mark as served'; toastError('Network error. Please try again.'); });
     }
     window.markServed = markServed;
 
@@ -239,14 +248,6 @@
     const epmNotes        = document.getElementById('epm-notes');
 
     const BEEPER_MAX = 16;
-    const BEEPER_STORAGE_KEY = 'twistroll_next_beeper';
-
-    function setNextBeeperAfterEdit(value) {
-        const n = parseInt(value, 10);
-        if (Number.isNaN(n)) return;
-        const next = n >= BEEPER_MAX ? 1 : n + 1;
-        try { localStorage.setItem(BEEPER_STORAGE_KEY, String(next)); } catch (e) { /* storage unavailable */ }
-    }
 
     function syncEditBeeperUI() {
         if (!epmBeeperWrap || !epmBeeper) return;
@@ -629,18 +630,15 @@
         .then(r => r.json())
         .then(data => {
             if (data.success) {
-                // A beeper assigned/changed on Pick Up also becomes the next sequence source.
-                // Dine In / Take Out edits behave the same; Delivery never advances it.
-                if (epm.orderType !== 'delivery' && beeper !== null) setNextBeeperAfterEdit(beeper);
                 location.reload();
             }
             else {
-                alert('Failed: ' + (data.message || 'Unknown error'));
+                toastError(data.message);
                 epmSaveBtn.disabled = false; epmSaveBtn.textContent = 'Save Changes';
             }
         })
         .catch(() => {
-            alert('Network error.');
+            toastError('Network error. Please try again.');
             epmSaveBtn.disabled = false; epmSaveBtn.textContent = 'Save Changes';
         });
     }
@@ -661,9 +659,9 @@
             epmBeeper.focus(); epmBeeper.style.borderColor = '#d9534f';
             setTimeout(() => { epmBeeper.style.borderColor = ''; }, 1500); return;
         }
-        if (epm.items.length === 0) { alert('Please add at least one item.'); return; }
+        if (epm.items.length === 0) { toastError('Please add at least one item.'); return; }
         if (epm.paymentMethod === 'split' && !epmSplitStatus(total).valid) {
-            alert('Split payment: enter the cash given and the GCash amount. Together they must cover the total, and GCash must be less than the total.');
+            toastError('Split payment: enter the cash given and the GCash amount. Together they must cover the total, and GCash must be less than the total.');
             epmSplitCash.focus();
             return;
         }
@@ -711,11 +709,11 @@
                         setTimeout(() => { card.remove(); applyPagination(); }, 300);
                     }
                 } else {
-                    alert('Failed to void: ' + (data.message || 'Unknown error'));
+                    toastError(data.message, 'Could not void the order.');
                     confirmVoidBtn.disabled = false; confirmVoidBtn.textContent = 'Yes, Void it';
                 }
             })
-            .catch(() => { alert('Network error.'); confirmVoidBtn.disabled = false; confirmVoidBtn.textContent = 'Yes, Void it'; });
+            .catch(() => { toastError('Network error. Please try again.'); confirmVoidBtn.disabled = false; confirmVoidBtn.textContent = 'Yes, Void it'; });
         });
     }
 

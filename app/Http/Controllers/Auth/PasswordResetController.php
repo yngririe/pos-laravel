@@ -101,8 +101,8 @@ class PasswordResetController extends Controller
     {
         $token    = trim((string) $request->input('token', ''));
         $email    = trim((string) $request->input('email', ''));
-        $password = trim((string) $request->input('new_password', ''));
-        $confirm  = trim((string) $request->input('confirm_password', ''));
+        $password = (string) $request->input('new_password', '');
+        $confirm  = (string) $request->input('confirm_password', '');
 
         $back = fn (string $status) => redirect()->route('password.reset', [
             'token' => $token, 'email' => $email, 'status' => $status,

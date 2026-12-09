@@ -66,6 +66,41 @@ class Pos
      * it stops the request with a 403 instead of quietly using branch 0 or the
      * wrong branch.
      */
+    public const BEEPER_MAX = 16;
+
+    /**
+     * Next beeper to suggest for a branch, shared by every cashier/admin in it.
+     * It is the beeper on the branch's most recent order + 1 (wrapping after 16),
+     * skipping any beeper a pending order is still holding. Served/voided orders
+     * still count as "last used", so serving beeper 1 makes the next suggestion 2.
+     */
+    public static function nextBeeper(int $branchId): int
+    {
+        $last = DB::table('orders')
+            ->where('branch_id', $branchId)
+            ->whereNotNull('beeper_number')
+            ->orderByDesc('id')
+            ->value('beeper_number');
+
+        $inUse = DB::table('orders')
+            ->where('branch_id', $branchId)
+            ->where('status', 'pending')
+            ->whereNotNull('beeper_number')
+            ->pluck('beeper_number')
+            ->map(fn ($n) => (int) $n)
+            ->all();
+
+        $candidate = $last ? (int) $last : 0;
+        for ($i = 0; $i < self::BEEPER_MAX; $i++) {
+            $candidate = $candidate >= self::BEEPER_MAX ? 1 : $candidate + 1;
+            if (!in_array($candidate, $inUse, true)) {
+                return $candidate;
+            }
+        }
+
+        return $last ? ((int) $last >= self::BEEPER_MAX ? 1 : (int) $last + 1) : 1; // all 16 busy
+    }
+
     public static function branchId(): int
     {
         $id = Auth::user()?->branchScopeId();

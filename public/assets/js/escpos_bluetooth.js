@@ -894,22 +894,6 @@ const BluetoothPrinter = (function () {
             }
         }
 
-        if (
-            order.payment_method === 'gcash' &&
-            order.gcash_reference
-        ) {
-            push(
-                encode(
-                    padLine(
-                        'GCash Ref:',
-                        order.gcash_reference,
-                        PAPER_WIDTH
-                    )
-                ),
-                cmd(LF)
-            );
-        }
-
         // Optional order notes
         if (order.notes) {
             push(

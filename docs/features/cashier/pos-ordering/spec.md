@@ -12,7 +12,7 @@
 ## Gaps and acceptance direction
 
 - The server prices lines by item id but does **not** check `is_active`, so a hidden item can still be ordered if its id is submitted.
-- No GCash reference number is stored.
+- GCash reference numbers are not captured and the columns were dropped (migration `2026_12_11_000001`, 9 December 2026).
 - Verified by static review only.
 
 ## Source evidence

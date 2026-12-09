@@ -14,7 +14,7 @@ class Order extends Model
     protected $fillable = [
         'branch_id', 'created_by_user_id', 'beeper_number', 'customer_name', 'pickup_time', 'notes', 'order_type', 'payment_method', 'amount_paid',
         'subtotal', 'discount', 'total', 'change_amount',
-        'gcash_reference', 'gcash_reference_extra', 'gcash_extra_amount', 'cash_amount', 'gcash_amount',
+        'gcash_extra_amount', 'cash_amount', 'gcash_amount',
         'refund_amount', 'status', 'served_at',
     ];
 

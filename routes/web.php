@@ -123,6 +123,7 @@ Route::middleware(['auth', EnsureActiveAccount::class])->group(function () {
 
         Route::get('/orders', [OrderController::class, 'index'])->name('orders');
         Route::post('/orders', [OrderController::class, 'store'])->name('orders.store');
+        Route::get('/orders/next-beeper', [OrderController::class, 'nextBeeper'])->name('orders.next-beeper');
         Route::get('/orders/{order}/receipt', [OrderController::class, 'receipt'])->whereNumber('order')->name('orders.receipt');
         Route::post('/orders/update', [OrderController::class, 'update'])->name('orders.update');
         Route::post('/orders/serve', [OrderController::class, 'serve'])->name('orders.serve');

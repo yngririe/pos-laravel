@@ -16,11 +16,13 @@ These rules describe what the code does today. Change them only with an explicit
 
 A beeper already on a **pending** order in the same branch cannot be reused (`beeper_in_use`).
 
+The **suggested next beeper** is decided by the server per branch (`Pos::nextBeeper`): the beeper on the branch's latest order + 1, wrapping after 16 and skipping beepers still on pending orders. Serving or voiding does not reset it, and every cashier/admin in the branch sees the same suggestion. It is no longer kept in the browser's localStorage.
+
 ## Payment
 
 - `cash` or `gcash`. Anything else is rejected.
 - Cash: `amount_paid` must be at least the total; `change_amount = amount_paid − total`.
-- GCash: `amount_paid` is set to the total and change is 0. The current code writes `gcash_reference` (and `gcash_reference_extra` on edits) as `null` for both new and edited orders, so no GCash reference number is captured; the statistics queries still read those columns.
+- GCash: `amount_paid` is set to the total and change is 0. No GCash reference number is captured or stored: the business does not want one, and the `gcash_reference` / `gcash_reference_extra` columns were dropped (migration `2026_12_11_000001`).
 
 ## Pricing and discounts
 
@@ -37,7 +39,7 @@ A beeper already on a **pending** order in the same branch cannot be reused (`be
 | `served` | `POST /orders/serve`; also sets `served_at` (UTC) |
 | `voided` | `POST /orders/void` |
 
-Every serve/void/update looks the order up by id **and** `branch_id`.
+Every serve/void/update looks the order up by id **and** `branch_id`, and only a `pending` order can be served, voided or edited (9 December 2026).
 
 Editing a pending order (`POST /orders/update`) re-prices it, then records the difference against the old total: an increase is stored in `gcash_extra_amount`, a decrease in `refund_amount`.
 
