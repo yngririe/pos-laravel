@@ -43,7 +43,7 @@ class SalesReport
 
         // ── Orders ─────────────────────────────────────────────────────────
         $orderCols = "o.id, o.branch_id, o.beeper_number, o.customer_name, o.order_type, o.payment_method,
-                      o.gcash_reference, o.gcash_reference_extra, o.gcash_extra_amount,
+                      o.gcash_extra_amount,
                       o.subtotal, o.discount, o.refund_amount, o.total, o.change_amount,
                       o.status, o.created_at, o.served_at,
                       GROUP_CONCAT(CONCAT(oi.quantity,'x ',oi.name) ORDER BY oi.id SEPARATOR ', ') AS items_str";

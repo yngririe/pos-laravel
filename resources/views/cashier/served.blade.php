@@ -166,6 +166,7 @@
     <div class="pagination" id="pagination"></div>
 </div>
 <script>window.ORDER_RECEIPT_URL = @json(url('/orders/__ID__/receipt')); window.RECEIPT_SETTINGS_URL = @json(route('receipt.settings'));</script>
+<script src="{{ asset('assets/js/toast.js?v=20261209-toast1') }}"></script>
 <script src="{{ asset('assets/js/manual-print.js?v=20261208-print1') }}"></script>
 <script src="<?= $base_url ?>modules/cashier/served/served.js?v=20261207-split1"></script>
 <script src="/assets/js/pwa_register.js?v=20261015-xpad1"></script>

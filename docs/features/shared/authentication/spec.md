@@ -24,3 +24,7 @@
 ## Related documentation
 
 See [domain status](../../../domain-feature-status.md), the relevant [domain page](../../../domains/), and the [feature implementation guide](../../../feature-implementation-guide.md).
+
+## Note (9 December 2026)
+
+The login form no longer trims the password (only the username), and the password-reset form no longer trims the new password, so a password with leading or trailing spaces is stored and checked exactly as typed. Not yet run.

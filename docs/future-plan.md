@@ -4,7 +4,7 @@
 
 ## Behavior and safety
 
-- Guard serve/void/update by current status (see [security](security.md) gap 1).
+- ~~Guard serve/void/update by current status~~ done 9 December 2026 (not yet run). GCash reference columns are being dropped (migration `2026_12_11_000001`), the business does not want them.
 - Superadmin (Phases 1 and 2 done): still to do are consolidated statistics for the superadmin, "view as branch", an audit log, and pagination on the accounts list.
 - Per-branch store hours and printer settings are done (Phase 3). Still open: a warning when an order is placed outside store hours. The manual print button is done (Orders and Served pages).
 - Receipt settings are per branch (migration `2026_12_08_000001`). Menu items belong to the business and branches override only availability and prices (`branch_menu_items`, task 5).

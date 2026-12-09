@@ -14,7 +14,9 @@ class HomeController extends Controller
     {
         [$menu_items, $discount_map] = Pos::menu();
 
-        return view('cashier.homepage', Pos::shared('home') + compact('menu_items', 'discount_map'));
+        $next_beeper = Pos::nextBeeper(Pos::branchId());
+
+        return view('cashier.homepage', Pos::shared('home') + compact('menu_items', 'discount_map', 'next_beeper'));
     }
 
     /** Receipt printing settings + the logged-in cashier's name (JSON, used by homepage.js). */

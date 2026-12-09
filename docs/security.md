@@ -1,6 +1,6 @@
 # Security Overview
 
-**Reviewed:** 7 December 2026 (superadmin, sign-in checks) · 27 November 2026 otherwise · Code-based review, not a penetration test.
+**Reviewed:** 9 December 2026 (order status guard) · 7 December 2026 (superadmin, sign-in checks) · 27 November 2026 otherwise · Code-based review, not a penetration test.
 
 ## Controls in the code
 
@@ -16,7 +16,7 @@
 
 ## Known gaps (not fixed by the restructure)
 
-1. **Serve and void do not check the current status.** A served order can be voided and a voided order served. Add a status guard before relying on reports.
+1. ~~Serve and void do not check the current status~~ Fixed 9 December 2026 (code only, not yet run): serve, void and update now act on `pending` orders only. See the 2026-12-09 progress log.
 2. **Business separation (closed by task 4, 2026-12-08).** Branch-side queries are now scoped by `business_id`: `Pos::menu()`, order pricing (`MenuItem::forCurrentBusiness()`), the Settings menu list and its edit/toggle/delete routes (another business's item returns 404), the Statistics menu queries and cashier creation (which now stores `business_id`). An account with no business gets a 403 instead of an unfiltered query (`Pos::requireBusinessId()`). The all-branch export is no longer available to branch admins: `/statistics/report` ignores `merge` and returns only the admin's own branch; owners use `/owner/report`, which covers only the branches of their own business. Not yet verified against MySQL or with a second business: test it before onboarding one.
 3. **Receipt settings** are per branch only after migration `2026_12_08_000001` runs; before it, `receipt_settings` is a single global row and every branch edits the same receipt. Menu items are still shared by all branches.
 4. **Logout is a GET route** (kept for the existing navbar buttons), so a third party can log a user out with a link.

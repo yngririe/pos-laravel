@@ -107,25 +107,41 @@
         screenOrder.classList.toggle('screen--active', name === 'order');
     }
 
-    // ── Auto-incrementing beeper number ─────────────────────────────────────
-    // Starts at 1, wraps back to 1 after 16. After each order is placed, the
-    // NEXT suggested beeper is whatever was just used + 1 — whether that
-    // number was auto-filled or typed in manually by the cashier. e.g.
-    // beeper is at #5, cashier types #1 for the next order -> the order
-    // after that suggests #2. Types #3 -> the one after suggests #4.
-    // Persisted across reloads via localStorage.
+    // ── Auto-incrementing beeper number (per branch, from the server) ───────
+    // The server suggests the next beeper for the whole branch: the beeper on the
+    // branch's latest order + 1 (wraps after 16, skips beepers still pending).
+    // Every cashier/admin in the branch gets the same suggestion, and it is
+    // refreshed from the server so it never depends on this device's storage.
     const BEEPER_MAX = 16;
-    const BEEPER_STORAGE_KEY = 'twistroll_next_beeper';
+    let nextBeeper = parseInt(window.NEXT_BEEPER, 10) || 1;
 
     function getNextBeeper() {
-        const v = parseInt(localStorage.getItem(BEEPER_STORAGE_KEY), 10);
-        return (!isNaN(v) && v >= 1 && v <= BEEPER_MAX) ? v : 1;
+        return (nextBeeper >= 1 && nextBeeper <= BEEPER_MAX) ? nextBeeper : 1;
     }
 
     function setNextBeeper(v) {
-        const wrapped = v > BEEPER_MAX ? 1 : v;
-        try { localStorage.setItem(BEEPER_STORAGE_KEY, String(wrapped)); } catch (e) { /* storage unavailable */ }
+        const n = parseInt(v, 10);
+        if (!isNaN(n) && n >= 1 && n <= BEEPER_MAX) nextBeeper = n;
     }
+
+    /** Ask the server for the current suggestion; only fills the box if the cashier hasn't typed. */
+    function refreshNextBeeper() {
+        if (!window.NEXT_BEEPER_URL) return Promise.resolve();
+        return fetch(window.NEXT_BEEPER_URL, { headers: { 'Accept': 'application/json' }, cache: 'no-store' })
+            .then(r => r.json())
+            .then(d => {
+                if (!d || !d.success) return;
+                const prev = getNextBeeper();
+                setNextBeeper(d.next_beeper);
+                const untouched = beeperInput.value === String(prev) || beeperInput.value === '';
+                if (state.orderType !== 'delivery' && state.orderType !== 'pick-up' && untouched) {
+                    beeperInput.value = getNextBeeper();
+                }
+            })
+            .catch(() => { /* keep the last known suggestion */ });
+    }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshNextBeeper(); });
+    window.addEventListener('focus', refreshNextBeeper);
 
     function updateOrderTypeBadge(type) {
         if (!orderTypeBadgeIcon || !orderTypeBadgeLbl) return;
@@ -839,13 +855,8 @@
                 // ── Back to the start screen immediately ─────────────────
                 showScreen('start');
 
-                // ── Advance the auto beeper counter ──────────────────────
-                // Any successfully assigned beeper advances the automatic suggestion.
-                // This includes an optional beeper manually assigned to Pick Up.
-                if (state.orderType !== 'delivery' && beeper) {
-                    const usedBeeper = parseInt(beeper, 10);
-                    if (!isNaN(usedBeeper)) setNextBeeper(usedBeeper + 1);
-                }
+                // ── Next beeper comes from the server (shared by the whole branch) ──
+                if (data.next_beeper) setNextBeeper(data.next_beeper);
 
                 showToast('Order has been placed!', 'success');
 

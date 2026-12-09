@@ -16,7 +16,7 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $username = trim((string) $request->input('username', ''));
-        $password = trim((string) $request->input('password', ''));
+        $password = (string) $request->input('password', ''); // never trim a password
 
         if ($username !== '' && Auth::attempt(['username' => $username, 'password' => $password])) {
             $user = Auth::user();

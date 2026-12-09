@@ -343,7 +343,8 @@
             console.warn('[Printer] Persistent POS shell printer not found.');
         }
     </script>
-    <script src="<?= $base_url ?>modules/cashier/homepage/homepage.js?v=20261207-disc1"></script>
+    <script>window.NEXT_BEEPER = @json($next_beeper ?? 1); window.NEXT_BEEPER_URL = @json(route('orders.next-beeper'));</script>
+    <script src="<?= $base_url ?>modules/cashier/homepage/homepage.js?v=20261209-beeper1"></script>
     <script src="/assets/js/pwa_register.js?v=20261015-xpad1"></script>
 <?php if ($role === 'cashier'): ?>
 <script>window.ORDER_NOTIFICATIONS_URL = @json(route('orders.notifications')); window.ORDERS_PAGE_URL = @json(route('orders'));</script>

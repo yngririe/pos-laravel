@@ -13,6 +13,10 @@ use Illuminate\Support\Facades\Auth;
 
 class OrderController extends Controller
 {
+    /** Messages the browser shows as-is (or, for beeper_in_use, maps to its own text). */
+    private const NOT_PENDING    = 'This order is no longer pending. Refresh the page.';
+    private const BEEPER_IN_USE  = 'beeper_in_use';
+
     /** Pending orders page. */
     public function index()
     {
@@ -118,18 +122,15 @@ class OrderController extends Controller
             $changeAmount = ($data['payment_method'] ?? null) === 'cash' ? max(0, $amountPaid - $total) : 0;
         }
 
-        if ($beeper !== null) {
-            $beeperInUse = Order::where('beeper_number', $beeper)
-                ->where('status', 'pending')
-                ->where('branch_id', $branch_id)
-                ->exists();
-            if ($beeperInUse) {
-                return $this->fail('beeper_in_use');
-            }
-        }
-
         try {
             $order = DB::transaction(function () use ($data, $orderType, $branch_id, $beeper, $customerName, $pickupTime, $notes, $itemRows, $subtotal, $discount, $total, $amountPaid, $changeAmount, $cashAmount, $gcashAmount) {
+                // One cashier at a time per branch past this point, so the beeper check and the
+                // insert cannot interleave with another order using the same beeper.
+                $this->lockBranch($branch_id);
+                if ($beeper !== null && $this->beeperInUse($branch_id, $beeper)) {
+                    return self::BEEPER_IN_USE;
+                }
+
                 $order = Order::create([
                     'branch_id'       => $branch_id,
                     'created_by_user_id' => Auth::id(),
@@ -142,7 +143,6 @@ class OrderController extends Controller
                     'amount_paid'     => $amountPaid,
                     'cash_amount'     => $cashAmount,
                     'gcash_amount'    => $gcashAmount,
-                    'gcash_reference' => null,
                     'subtotal'        => $subtotal,
                     'discount'        => $discount,
                     'total'           => $total,
@@ -158,7 +158,21 @@ class OrderController extends Controller
             return $this->fail('Could not save the order.');
         }
 
-        return response()->json(['success' => true, 'order_id' => $order->id]);
+        if ($order === self::BEEPER_IN_USE) {
+            return $this->fail('beeper_in_use');
+        }
+
+        return response()->json([
+            'success'     => true,
+            'order_id'    => $order->id,
+            'next_beeper' => Pos::nextBeeper($branch_id),
+        ]);
+    }
+
+    /** Next suggested beeper for this branch (the Home page refreshes it so every device stays in step). */
+    public function nextBeeper(): JsonResponse
+    {
+        return response()->json(['success' => true, 'next_beeper' => Pos::nextBeeper(Pos::branchId())]);
     }
 
     /** Edit a pending order (items, totals, GCash top-up / refund). */
@@ -211,17 +225,10 @@ class OrderController extends Controller
             return $this->fail('Order not found or unauthorized');
         }
 
-        // A beeper may only belong to one pending order at a time.
-        // Include optional Pick Up beepers in the same pool, while ignoring the order being edited.
-        if ($beeper !== null) {
-            $beeperInUse = Order::where('branch_id', $branch_id)
-                ->where('status', 'pending')
-                ->where('beeper_number', $beeper)
-                ->where('id', '!=', $order->id)
-                ->exists();
-            if ($beeperInUse) {
-                return $this->fail('beeper_in_use');
-            }
+        // Only a pending order can be edited. This is a quick check for a clear message;
+        // the same rule is enforced again under lock inside the transaction below.
+        if ($order->status !== 'pending') {
+            return $this->fail(self::NOT_PENDING);
         }
 
         if (empty($data['items']) || !is_array($data['items'])) {
@@ -250,7 +257,18 @@ class OrderController extends Controller
         $diff = $total - (float) $order->total;
 
         try {
-            DB::transaction(function () use ($order, $data, $orderType, $beeper, $customerName, $pickupTime, $notes, $itemRows, $subtotal, $discount, $total, $amountPaid, $diff, $cashAmount, $gcashAmount) {
+            $outcome = DB::transaction(function () use ($order, $data, $orderType, $beeper, $customerName, $pickupTime, $notes, $itemRows, $subtotal, $discount, $total, $amountPaid, $diff, $cashAmount, $gcashAmount, $branch_id) {
+                $this->lockBranch($branch_id);
+
+                // Re-read under the lock: it may have been served or voided since the page loaded.
+                $fresh = Order::where('id', $order->id)->where('branch_id', $branch_id)->lockForUpdate()->first();
+                if (!$fresh || $fresh->status !== 'pending') {
+                    return self::NOT_PENDING;
+                }
+                if ($beeper !== null && $this->beeperInUse($branch_id, $beeper, $fresh->id)) {
+                    return self::BEEPER_IN_USE;
+                }
+
                 $order->update([
                     'beeper_number'      => $beeper,
                     'customer_name'      => $customerName,
@@ -267,8 +285,6 @@ class OrderController extends Controller
                     'subtotal'           => $subtotal,
                     'discount'           => $discount,
                     'total'              => $total,
-                    'gcash_reference'    => null,
-                    'gcash_reference_extra' => null,
                     'gcash_extra_amount' => max(0, $diff ?? 0),
                     'refund_amount'      => max(0, -($diff ?? 0)),
                 ]);
@@ -277,10 +293,16 @@ class OrderController extends Controller
                     $order->items()->delete();
                     $order->items()->createMany($itemRows);
                 }
+
+                return true;
             });
         } catch (\Throwable $e) {
             report($e);
             return $this->fail('Could not update the order.');
+        }
+
+        if ($outcome === self::NOT_PENDING || $outcome === self::BEEPER_IN_USE) {
+            return $this->fail($outcome);
         }
 
         return response()->json([
@@ -322,7 +344,6 @@ class OrderController extends Controller
             'amount_paid'     => $num($row['amount_paid']),
             'cash_amount'     => $num($row['cash_amount']),
             'gcash_amount'    => $num($row['gcash_amount']),
-            'gcash_reference' => $row['gcash_reference'] ?? null,
             'subtotal'        => $num($row['subtotal']),
             'discount'        => $num($row['discount']),
             'total'           => $num($row['total']),
@@ -358,40 +379,61 @@ class OrderController extends Controller
 
     public function serve(Request $request): JsonResponse
     {
-        $orderId = $request->input('order_id');
-        if (!$orderId) {
-            return $this->fail('No order ID');
-        }
-
-        $affected = Order::where('id', $orderId)
-            ->where('branch_id', Pos::branchId())
-            ->update(['status' => 'served', 'served_at' => Pos::nowUtc()]);
-
-        return $affected === 0
-            ? $this->fail('Order not found or unauthorized')
-            : response()->json(['success' => true]);
+        return $this->moveFromPending($request, ['status' => 'served', 'served_at' => Pos::nowUtc()]);
     }
 
     public function void(Request $request): JsonResponse
+    {
+        return $this->moveFromPending($request, ['status' => 'voided']);
+    }
+
+    /**
+     * Serve or void: only a pending order may move, and only inside the signed-in branch.
+     * The status is part of the UPDATE's WHERE clause, so two requests at once cannot both win.
+     */
+    private function moveFromPending(Request $request, array $changes): JsonResponse
     {
         $orderId = $request->input('order_id');
         if (!$orderId) {
             return $this->fail('No order ID');
         }
 
-        $affected = Order::where('id', $orderId)
-            ->where('branch_id', Pos::branchId())
-            ->update(['status' => 'voided']);
+        $branchId = Pos::branchId();
 
-        return $affected === 0
-            ? $this->fail('Order not found or unauthorized')
-            : response()->json(['success' => true]);
+        $affected = Order::where('id', $orderId)
+            ->where('branch_id', $branchId)
+            ->where('status', 'pending')
+            ->update($changes);
+
+        if ($affected > 0) {
+            return response()->json(['success' => true]);
+        }
+
+        $exists = Order::where('id', $orderId)->where('branch_id', $branchId)->exists();
+
+        return $this->fail($exists ? self::NOT_PENDING : 'Order not found or unauthorized');
     }
 
-    /**
-     * Validate the optional pickup time (Pick Up only) and the optional note (any order type).
-     * Returns [pickupTime|null, notes|null, errorMessage|null].
-     */
+    /** Take a row lock on the branch so order writes for one branch run one at a time. */
+    private function lockBranch(int $branchId): void
+    {
+        DB::table('branches')->where('id', $branchId)->lockForUpdate()->first();
+    }
+
+    /** True when a pending order in this branch already holds the beeper (ignoring one order id). */
+    private function beeperInUse(int $branchId, int $beeper, ?int $exceptOrderId = null): bool
+    {
+        $q = Order::where('branch_id', $branchId)
+            ->where('status', 'pending')
+            ->where('beeper_number', $beeper);
+
+        if ($exceptOrderId !== null) {
+            $q->where('id', '!=', $exceptOrderId);
+        }
+
+        return $q->exists();
+    }
+
     private function pickupTimeAndNotes(array $data, string $orderType): array
     {
         $pickupTime = null;
