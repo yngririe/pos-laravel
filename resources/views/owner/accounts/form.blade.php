@@ -17,6 +17,7 @@
         @csrf
         @if($account) @method('PUT') @endif
 
+        <h2>Role and access</h2>
         <div class="sa-grid">
             <div class="sa-field">
                 <label for="role">Role *</label>
@@ -43,6 +44,7 @@
             </div>
         </div>
 
+        <h2>Personal details</h2>
         <div class="sa-grid">
             <div class="sa-field">
                 <label for="full_name">Full name *</label>
@@ -79,7 +81,8 @@
                 </select>
             </div>
         @else
-            <div class="sa-grid">
+            <h2>Sign-in password</h2>
+        <div class="sa-grid">
                 <div class="sa-field">
                     <label for="password">Password *</label>
                     <input id="password" type="password" name="password" autocomplete="new-password" required>

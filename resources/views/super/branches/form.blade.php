@@ -14,6 +14,7 @@
         @csrf
         @if($branch) @method('PUT') @endif
 
+        <h2>Branch details</h2>
         <div class="sa-field">
             <label for="business_id">Business *</label>
             @if($branch)

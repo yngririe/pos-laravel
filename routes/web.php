@@ -84,6 +84,8 @@ Route::middleware(['auth', EnsureActiveAccount::class])->group(function () {
 
         Route::get('/report', [OwnerReportController::class, 'report'])->middleware('throttle:20,1')->name('report');
 
+        Route::get('/reports', [OwnerReportController::class, 'show'])->name('reports');
+
         Route::get('/branches', [OwnerBranchController::class, 'index'])->name('branches.index');
         Route::get('/branches/create', [OwnerBranchController::class, 'create'])->name('branches.create');
         Route::post('/branches', [OwnerBranchController::class, 'store'])->middleware('throttle:20,1')->name('branches.store');
@@ -145,7 +147,6 @@ Route::middleware(['auth', EnsureActiveAccount::class])->group(function () {
             Route::post('/settings/printer', [SettingsController::class, 'savePrinter'])->name('settings.printer.save');
             Route::post('/settings/logo', [SettingsController::class, 'uploadLogo'])->name('settings.logo');
             Route::delete('/settings/logo', [SettingsController::class, 'resetLogo'])->name('settings.logo.reset');
-            Route::put('/settings/menu/{menuItem}', [SettingsController::class, 'updateMenu'])->name('settings.menu.update');
             Route::patch('/settings/menu/{menuItem}/availability', [SettingsController::class, 'toggleMenu'])->name('settings.menu.toggle');
 
             Route::get('/statistics', [StatisticsController::class, 'index'])->name('statistics');

@@ -47,3 +47,20 @@ Give the login of a business (the `owner` role) the screens to run it: its branc
 ## Source evidence
 
 `routes/web.php`, `app/Http/Controllers/Owner/*`, `app/Http/Middleware/{EnsureOwner,EnsureBranchStaff}.php`, `app/Http/Controllers/Auth/AuthController.php`, `app/Models/{User,Branch,Business}.php`, `app/Models/Catalog/{MenuItem,BranchMenuItem}.php`, `resources/views/owner/`, `public/modules/super/super.css` (shared styles)
+
+## 23 December 2026: UI gaps
+
+Styled confirm dialog, fix hints on form errors, a reload page for database failures, and one green and beige theme. Not verified in a running app.
+
+Forms: titled sections, inline errors with the fix, and a save bar that stays in view. Not verified in a running app.
+
+## Branch prices and availability (menu)
+
+- The owner sets prices and which branches sell each item (`/owner/menu`, add and edit). "Also sell in branches added later" controls new branches.
+- Branch admins only mark items available or sold out in Settings; the price edit route was removed.
+- Run `php artisan migrate` (`2026_12_23_000001_add_branch_selection_to_menu`: `menu_items.all_branches`, `branch_menu_items.sold_here`). Existing overrides are kept.
+- Not verified in a running app.
+
+## Menu item form redesign
+
+Card layout with a photo and price preview; branch prices are pre-filled with the default and follow it until changed (only differences are stored). Not verified in a running app.

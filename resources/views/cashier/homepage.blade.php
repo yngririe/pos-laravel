@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Twist &amp; Roll POS</title>
     <link rel="stylesheet" href="<?= $base_url ?>assets/index.css?v=20261015-xpad1">
-    <link rel="stylesheet" href="<?= $base_url ?>modules/shared/base/homepage.css?v=20261206-split1">
+    <link rel="stylesheet" href="<?= $base_url ?>modules/shared/base/homepage.css?v=20261223-cat">
     <script>
         const DISCOUNT_MAP = <?= json_encode($discount_map) ?>;
         const MENU_ITEMS   = <?= json_encode(array_column($menu_items, null, 'id')) ?>;
@@ -158,22 +158,33 @@
         // Split the active menu into the two home tabs. Anything whose category
         // normalises to "pickpair" (e.g. "pick-pair", "Pick & Pair") is a combo platter.
         $isPair = fn ($i) => preg_replace('/[^a-z]/', '', strtolower($i['category'] ?? '')) === 'pickpair';
-        $sushi_items = array_values(array_filter($menu_items, fn ($i) => !$isPair($i)));
+        $main_items = array_values(array_filter($menu_items, fn ($i) => !$isPair($i)));
+        // One tab per category, so a new category gets its own tab.
+        $tabs = [];
+        foreach ($main_items as $i) {
+            $key = mb_strtolower(trim($i['category'] ?? '')) ?: 'other';
+            $tabs[$key] ??= trim($i['category'] ?? '') ?: 'Other';
+        }
         $pair_items  = array_values(array_filter($menu_items, $isPair));
     ?>
     <section class="menu-panel">
         <div class="menu-tabs" role="tablist" aria-label="Menu categories">
-            <button type="button" class="menu-tab menu-tab--active" role="tab" id="tab-sushi" data-tab="sushi" aria-selected="true">Sushi</button>
-            <button type="button" class="menu-tab" role="tab" id="tab-pairs" data-tab="pairs" aria-selected="false">Pick &amp; Pair</button>
+            <?php $first = true; ?>
+            <?php foreach ($tabs as $key => $label): ?>
+            <button type="button" class="menu-tab<?= $first ? ' menu-tab--active' : '' ?>" role="tab" data-tab="<?= htmlspecialchars($key) ?>" aria-selected="<?= $first ? 'true' : 'false' ?>"><?= htmlspecialchars($label) ?></button>
+            <?php $first = false; endforeach; ?>
+            <?php if ($pair_items): ?>
+            <button type="button" class="menu-tab<?= $first ? ' menu-tab--active' : '' ?>" role="tab" data-tab="__pairs" aria-selected="<?= $first ? 'true' : 'false' ?>">Pick &amp; Pair</button>
+            <?php endif; ?>
         </div>
 
-        <div class="menu-grid" id="menu-grid" role="tabpanel" aria-labelledby="tab-sushi">
-            <?php foreach ($sushi_items as $item): ?>
+        <div class="menu-grid" id="menu-grid" role="tabpanel">
+            <?php foreach ($main_items as $item): ?>
             <div class="menu-card"
                  data-id="<?= $item['id'] ?>"
                  data-name="<?= htmlspecialchars($item['name']) ?>"
                  data-price="<?= $item['price'] ?>"
-                 data-category="<?= $item['category'] ?>">
+                 data-category="<?= htmlspecialchars($item['category'] ?? '') ?>">
                 <div class="menu-card__image-wrap">
                     <img src="<?= $base_url . htmlspecialchars($item['image']) ?>"
                          alt="<?= htmlspecialchars($item['name']) ?>"
@@ -195,13 +206,13 @@
             <?php endforeach; ?>
         </div>
 
-        <div class="menu-grid" id="pair-grid" role="tabpanel" aria-labelledby="tab-pairs" style="display:none;">
+        <div class="menu-grid" id="pair-grid" role="tabpanel" style="display:none;">
             <?php foreach ($pair_items as $item): ?>
             <div class="menu-card"
                  data-id="<?= $item['id'] ?>"
                  data-name="<?= htmlspecialchars($item['name']) ?>"
                  data-price="<?= $item['price'] ?>"
-                 data-category="<?= $item['category'] ?>">
+                 data-category="<?= htmlspecialchars($item['category'] ?? '') ?>">
                 <div class="menu-card__image-wrap">
                     <img src="<?= $base_url . htmlspecialchars($item['image']) ?>"
                          alt="<?= htmlspecialchars($item['name']) ?>"
@@ -344,7 +355,7 @@
         }
     </script>
     <script>window.NEXT_BEEPER = @json($next_beeper ?? 1); window.NEXT_BEEPER_URL = @json(route('orders.next-beeper'));</script>
-    <script src="<?= $base_url ?>modules/cashier/homepage/homepage.js?v=20261209-beeper1"></script>
+    <script src="<?= $base_url ?>modules/cashier/homepage/homepage.js?v=20261223-cat"></script>
     <script src="/assets/js/pwa_register.js?v=20261015-xpad1"></script>
 <?php if ($role === 'cashier'): ?>
 <script>window.ORDER_NOTIFICATIONS_URL = @json(route('orders.notifications')); window.ORDERS_PAGE_URL = @json(route('orders'));</script>

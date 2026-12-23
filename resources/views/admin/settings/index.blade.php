@@ -435,7 +435,6 @@
                                     </label>
                                     @endunless
                                     <div class="menu-card__actions">
-                                        <button type="button" class="btn-edit edit-menu-btn" data-item="{{ json_encode($payload) }}">Edit prices</button>
                                     </div>
                                 </div>
                             </div>
@@ -445,7 +444,7 @@
                 <div class="empty-settings" id="menu-empty" @if($menuItems->isNotEmpty()) hidden @endif>
                     @if($menuItems->isEmpty())No menu items yet. The business owner adds items to the menu.@else No items match your filters. <button type="button" class="link-btn" id="menu-clear-filters">Clear filters</button>@endif
                 </div>
-                <p class="hint menu-note">The item list, names and photos are managed by the business owner. Here you choose what this branch sells and its prices; a blank price uses the business price.</p>
+                <p class="hint menu-note">The item list, names and photos are managed by the business owner. The owner sets prices. Here you mark items available or sold out.</p>
             </section>
 
             {{-- ═════════ CASHIERS ═════════ --}}

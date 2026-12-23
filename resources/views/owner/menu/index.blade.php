@@ -10,11 +10,20 @@
     <a class="sa-btn" href="{{ route('owner.menu.create') }}">Add item</a>
 </div>
 
+@if(count($branches))
+    <nav class="ow-chips" aria-label="Branch prices">
+        <a href="{{ route('owner.menu.index') }}" @if(!$branch) aria-current="true" @endif>All branches</a>
+        @foreach($branches as $b)
+            <a href="{{ route('owner.menu.index', ['branch' => $b->id]) }}" @if($branch && $branch->id === $b->id) aria-current="true" @endif>{{ $b->name }}</a>
+        @endforeach
+    </nav>
+@endif
+
 <div class="sa-table-wrap">
     @if(count($items))
     <table class="sa-table">
         <thead>
-            <tr><th>Item</th><th>Category</th><th>Price</th><th>Discounted</th><th>20% price</th><th>10% price</th><th>Status</th><th></th></tr>
+            <tr><th>Item</th><th>Category</th><th>Price</th><th>Discount prices</th><th>Status</th><th></th></tr>
         </thead>
         <tbody>
         @foreach($items as $item)
@@ -23,13 +32,15 @@
                     <div style="display:flex;align-items:center;gap:12px">
                         @if($item->image)<img src="{{ asset($item->image) }}" alt="" style="width:40px;height:40px;border-radius:10px;object-fit:cover">@endif
                         <strong>{{ $item->name }}</strong>
+                        @if($item->tag)<span class="sa-badge sa-badge--off">{{ $item->tag }}</span>@endif
                     </div>
                 </td>
                 <td>{{ $item->category }}</td>
                 <td>₱{{ number_format($item->price, 2) }}</td>
-                <td>{{ $item->discounted_price !== null ? '₱' . number_format($item->discounted_price, 2) : '—' }}</td>
-                <td>{{ $item->discounted_price_20 !== null ? '₱' . number_format($item->discounted_price_20, 2) : '—' }}</td>
-                <td>{{ $item->discounted_price_10 !== null ? '₱' . number_format($item->discounted_price_10, 2) : '—' }}</td>
+                <td>
+                    @php $deals = array_filter(['Discounted' => $item->discounted_price, '20% off' => $item->discounted_price_20, '10% off' => $item->discounted_price_10], fn ($v) => $v !== null); @endphp
+                    @forelse($deals as $label => $value)<div>{{ $label }}: ₱{{ number_format($value, 2) }}</div>@empty None @endforelse
+                </td>
                 <td>@if($item->is_active)<span class="sa-badge sa-badge--on">On menu</span>@else<span class="sa-badge sa-badge--off">Hidden</span>@endif</td>
                 <td>
                     <div class="row-actions">
@@ -38,7 +49,7 @@
                             @csrf
                             <button type="submit" class="sa-btn sa-btn--ghost sa-btn--sm">{{ $item->is_active ? 'Hide' : 'Show' }}</button>
                         </form>
-                        <form method="POST" action="{{ route('owner.menu.destroy', $item->id) }}" onsubmit="return confirm('Delete this item? Past orders keep its name and price.')">
+                        <form method="POST" action="{{ route('owner.menu.destroy', $item->id) }}" data-confirm="Delete this item? Past orders keep its name and price.">
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="sa-btn sa-btn--sm sa-btn--danger">Delete</button>
@@ -50,7 +61,7 @@
         </tbody>
     </table>
     @else
-        <div class="sa-empty">No menu items yet. Add the first one.</div>
+        <div class="sa-empty"><p>No menu items yet.</p><a class="sa-btn" href="{{ route('owner.menu.create') }}">Add menu item</a></div>
     @endif
 </div>
 @endsection

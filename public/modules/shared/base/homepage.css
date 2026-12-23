@@ -1756,3 +1756,7 @@ body { min-height: 100vh; min-height: 100dvh; }
 
 /* Three payment buttons: Cash / Gcash / Split */
 .payment-methods { grid-template-columns: repeat(3, 1fr) !important; }
+
+/* Many category tabs scroll sideways */
+.menu-tabs { overflow-x: auto; }
+.menu-tab { flex: 0 0 auto; white-space: nowrap; }

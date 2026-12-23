@@ -28,3 +28,10 @@ Notes:
 - Until the menu is scoped by business (a later task) `Pos::menu()` and the Settings menu list still read every menu item; new items already get the creator's `business_id`.
 - `daily_cash_records.expense` was copied into `daily_expenses` by the third migration; new code reads `daily_expenses`.
 - Models exist only for `User`, `MenuItem`, `Order`, `OrderItem`, `ReceiptSetting`. Statistics, expenses, petty cash and password resets use raw SQL or `DB::table`.
+
+## Branch prices and availability (menu)
+
+- The owner sets prices and which branches sell each item (`/owner/menu`, add and edit). "Also sell in branches added later" controls new branches.
+- Branch admins only mark items available or sold out in Settings; the price edit route was removed.
+- Run `php artisan migrate` (`2026_12_23_000001_add_branch_selection_to_menu`: `menu_items.all_branches`, `branch_menu_items.sold_here`). Existing overrides are kept.
+- Not verified in a running app.

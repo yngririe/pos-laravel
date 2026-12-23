@@ -4,8 +4,7 @@
 @section('content')
 <div class="sa-head">
     <div>
-        <h1>Accounts</h1>
-        <p>The admin and cashiers of your branches. Each branch has one active admin.</p>
+        <h1>Your staff</h1>
     </div>
     <a class="sa-btn" href="{{ route('owner.accounts.create', $branchFilter ? ['branch' => $branchFilter] : []) }}">Add account</a>
 </div>
@@ -13,7 +12,7 @@
 <form class="sa-filters" method="GET" action="{{ route('owner.accounts.index') }}">
     <div class="sa-field">
         <label for="f-branch">Branch</label>
-        <select id="f-branch" name="branch">
+        <select onchange="this.form.requestSubmit()" id="f-branch" name="branch">
             <option value="0">All branches</option>
             @foreach($branches as $b)
                 <option value="{{ $b->id }}" {{ $branchFilter === $b->id ? 'selected' : '' }}>{{ $b->name }}</option>
@@ -22,7 +21,7 @@
     </div>
     <div class="sa-field">
         <label for="f-role">Role</label>
-        <select id="f-role" name="role">
+        <select onchange="this.form.requestSubmit()" id="f-role" name="role">
             <option value="">All roles</option>
             <option value="admin" {{ $roleFilter === 'admin' ? 'selected' : '' }}>Admin</option>
             <option value="cashier" {{ $roleFilter === 'cashier' ? 'selected' : '' }}>Cashier</option>
@@ -32,9 +31,13 @@
         <label for="f-q">Search</label>
         <input id="f-q" name="q" value="{{ $search }}" placeholder="Name, username or email">
     </div>
-    <button type="submit" class="sa-btn sa-btn--ghost">Filter</button>
+    <button type="submit" class="sa-btn sa-btn--ghost">Search staff</button>
 </form>
 
+<div class="sa-split">
+@include('super.partials.summary', ['total' => count($accounts), 'active' => collect($accounts)->filter(fn ($a) => in_array(strtolower(trim((string) $a->status)), ['active', ''], true))->count()])
+<div class="sa-list">
+<div class="sa-chips" role="group" aria-label="Filter by status"><button type="button" data-chip="all" aria-pressed="true">All</button><button type="button" data-chip="on" aria-pressed="false">Active</button><button type="button" data-chip="off" aria-pressed="false">Disabled</button></div>
 <div class="sa-table-wrap">
     @if(count($accounts))
     <table class="sa-table">
@@ -55,7 +58,7 @@
                 <td>
                     <div class="row-actions">
                         <a class="sa-btn sa-btn--ghost sa-btn--sm" href="{{ route('owner.accounts.edit', $a->id) }}">Edit</a>
-                        <form method="POST" action="{{ route('owner.accounts.toggle', $a->id) }}" onsubmit="return confirm('{{ $isActive ? 'Disable this account? They will be signed out.' : 'Enable this account again?' }}')">
+                        <form method="POST" action="{{ route('owner.accounts.toggle', $a->id) }}" data-confirm="{{ $isActive ? 'Disable this account? They will be signed out.' : 'Enable this account again?' }}">
                             @csrf
                             <button type="submit" class="sa-btn sa-btn--sm {{ $isActive ? 'sa-btn--danger' : '' }}">{{ $isActive ? 'Disable' : 'Enable' }}</button>
                         </form>
@@ -66,7 +69,10 @@
         </tbody>
     </table>
     @else
-        <div class="sa-empty">No accounts match.</div>
+        <div class="sa-empty"><p>No staff to show.</p><a class="sa-btn" href="{{ route('owner.accounts.index') }}">Clear filters</a></div>
     @endif
+</div>
+<div class="sa-empty sa-none" hidden><p>No staff with this status.</p><button type="button" class="sa-btn" data-show-all>Show all</button></div>
+</div>
 </div>
 @endsection
