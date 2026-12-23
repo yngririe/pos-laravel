@@ -11,7 +11,7 @@
 @endphp
 <div class="sa-head">
     <div>
-        <h1>{{ $account ? 'Edit account' : 'Add account' }}</h1>
+        <h1>{{ $account ? $account->full_name : 'Add account' }}</h1>
         <p>{{ $account ? 'Username and role cannot be changed.' : 'The person signs in at the normal login page with this username and password.' }}</p>
     </div>
 </div>
@@ -21,6 +21,7 @@
         @csrf
         @if($account) @method('PUT') @endif
 
+        <h2>Role and access</h2>
         <div class="sa-grid">
             <div class="sa-field">
                 <label for="role">Role *</label>
@@ -68,6 +69,7 @@
             @endif
         </div>
 
+        <h2>Personal details</h2>
         <div class="sa-grid">
             <div class="sa-field">
                 <label for="full_name">Full name *</label>
@@ -104,6 +106,7 @@
                 </select>
             </div>
         @else
+            <h2>Sign-in password</h2>
             <div class="sa-grid">
                 <div class="sa-field">
                     <label for="password">Password *</label>
@@ -142,7 +145,7 @@
                 <input id="new_confirm" type="password" name="confirm_password" autocomplete="new-password" required>
             </div>
         </div>
-        <div class="sa-actions"><button type="submit" class="sa-btn sa-btn--ghost">Change password</button></div>
+        <div class="sa-actions"><button type="submit" class="sa-btn sa-btn--ghost">Reset password</button></div>
     </form>
 </section>
 @endif

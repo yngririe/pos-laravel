@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Schema;
 class BranchMenuItem extends Model
 {
     protected $fillable = [
-        'branch_id', 'menu_item_id', 'is_available',
+        'branch_id', 'menu_item_id', 'is_available', 'sold_here',
         'price', 'discounted_price', 'discounted_price_20', 'discounted_price_10',
     ];
 

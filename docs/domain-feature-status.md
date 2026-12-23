@@ -34,3 +34,13 @@
 - Models and helpers: [`app/Models`](../app/Models), [`app/Support/Pos.php`](../app/Support/Pos.php)
 - Views: [`resources/views`](../resources/views)
 - Database shape: [`database/migrations`](../database/migrations)
+
+- 2026-12-23: Owner Reports page (`/owner/reports`) and MooPOS superadmin/owner redesign added; not yet verified in a running app.
+- 2026-12-23: Superadmin and owner forms redesigned; not yet verified in a running app.
+
+## Branch prices and availability (menu)
+
+- The owner sets prices and which branches sell each item (`/owner/menu`, add and edit). "Also sell in branches added later" controls new branches.
+- Branch admins only mark items available or sold out in Settings; the price edit route was removed.
+- Run `php artisan migrate` (`2026_12_23_000001_add_branch_selection_to_menu`: `menu_items.all_branches`, `branch_menu_items.sold_here`). Existing overrides are kept.
+- Not verified in a running app.

@@ -14,6 +14,7 @@
         @csrf
         @if($business) @method('PUT') @endif
 
+        <h2>Business details</h2>
         <div class="sa-grid">
             <div class="sa-field">
                 <label for="name">Business name *</label>

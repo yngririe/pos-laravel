@@ -280,10 +280,14 @@
             t.classList.toggle('menu-tab--active', on);
             t.setAttribute('aria-selected', on ? 'true' : 'false');
         });
-        menuGrid.style.display = name === 'sushi' ? '' : 'none';
-        if (pairGrid) pairGrid.style.display = name === 'pairs' ? '' : 'none';
+        menuGrid.style.display = name === '__pairs' ? 'none' : '';
+        if (pairGrid) pairGrid.style.display = name === '__pairs' ? '' : 'none';
+        menuGrid.querySelectorAll('.menu-card').forEach(card => {
+            card.style.display = (card.dataset.category.trim().toLowerCase() || 'other') === name ? '' : 'none';
+        });
     }
     menuTabs.forEach(t => t.addEventListener('click', () => showMenuTab(t.dataset.tab)));
+    if (menuTabs.length) showMenuTab(menuTabs[0].dataset.tab);
 
     function mergeDuplicateRows() {
         const merged = [];

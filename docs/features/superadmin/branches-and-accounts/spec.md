@@ -52,3 +52,9 @@
 ## Source evidence
 
 `routes/web.php`, `app/Http/Controllers/Super/*`, `app/Http/Middleware/{EnsureSuperadmin,EnsureBranchStaff,EnsureActiveAccount}.php`, `app/Console/Commands/MakeSuperadmin.php`, `app/Models/{User,Branch,Business}.php`, `resources/views/super/`, `public/modules/super/{super.css,account-form.js}`
+
+## 23 December 2026: UI gaps
+
+Styled confirm dialog, fix hints on form errors, a reload page for database failures, and one green and beige theme. Not verified in a running app.
+
+Forms: titled sections, inline errors with the fix, and a save bar that stays in view. Not verified in a running app.

@@ -14,6 +14,7 @@
         @csrf
         @if($branch) @method('PUT') @endif
 
+        <h2>Branch details</h2>
         <div class="sa-field">
             <label for="name">Branch name *</label>
             <input id="name" name="name" value="{{ old('name', $branch->name ?? '') }}" maxlength="120" required>

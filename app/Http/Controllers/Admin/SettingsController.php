@@ -21,7 +21,7 @@ class SettingsController extends Controller
     {
         $branchId  = Pos::branchId();
         // The business's master items as THIS branch sees them (branch overrides applied).
-        $menuItems = collect(BranchMenu::listForBranch($branchId, Pos::requireBusinessId()))
+        $menuItems = collect(array_values(array_filter(BranchMenu::listForBranch($branchId, Pos::requireBusinessId()), fn ($r) => (int) ($r['sold_here_now'] ?? 1) === 1)))
             ->map(fn (array $r) => (object) ($r + ['available' => (int) $r['is_active'] === 1 && (int) $r['branch_available'] === 1]));
 
         $cashiers = User::where('role', 'cashier')
@@ -239,44 +239,6 @@ class SettingsController extends Controller
     // The master items (name, category, photo, default prices) belong to the business and are
     // edited by the owner. A branch admin only chooses what this branch sells and at what price.
 
-    /** Save this branch's price overrides and availability for one item. Blank price = use the master. */
-    public function updateMenu(Request $request, MenuItem $menuItem)
-    {
-        $this->ownItem($menuItem);
-
-        $data = $request->validate([
-            'price'               => ['nullable', 'numeric', 'min:0', 'max:999999.99'],
-            'discounted_price'    => ['nullable', 'numeric', 'min:0'],
-            'discounted_price_20' => ['nullable', 'numeric', 'min:0'],
-            'discounted_price_10' => ['nullable', 'numeric', 'min:0'],
-        ], [
-            'price.numeric' => 'Enter the regular price as a number, or leave it blank to use the business price.',
-        ]);
-
-        // A discounted price may not be higher than the regular price this branch will charge.
-        $regular = $data['price'] ?? $menuItem->price;
-        $errors  = [];
-        foreach (['discounted_price' => 'The discounted price', 'discounted_price_20' => 'The 20% price', 'discounted_price_10' => 'The 10% price'] as $key => $label) {
-            if (($data[$key] ?? null) !== null && (float) $data[$key] > (float) $regular) {
-                $errors[$key] = "{$label} cannot be higher than the regular price.";
-            }
-        }
-        if ($errors) {
-            throw ValidationException::withMessages($errors);
-        }
-
-        $values = [];
-        foreach (['price', 'discounted_price', 'discounted_price_20', 'discounted_price_10'] as $key) {
-            $values[$key] = ($data[$key] ?? null) === null ? null : round((float) $data[$key], 2);
-        }
-        // Items the owner hid everywhere cannot be switched on here.
-        $available = $menuItem->is_active ? $request->boolean('is_active') : $this->currentAvailability($menuItem);
-
-        $this->saveOverride($menuItem, $values + ['is_available' => $available]);
-
-        return back()->with('success_msg', 'Menu item updated for this branch.')->withFragment('menu');
-    }
-
     /** Quick show/hide in this branch. Accepts an explicit is_active so Undo is safe to repeat. */
     public function toggleMenu(Request $request, MenuItem $menuItem)
     {
@@ -326,6 +288,7 @@ class SettingsController extends Controller
         $row->fill($values);
 
         $isDefault = (bool) ($row->is_available ?? true)
+            && $row->sold_here === null
             && $row->price === null && $row->discounted_price === null
             && $row->discounted_price_20 === null && $row->discounted_price_10 === null;
 

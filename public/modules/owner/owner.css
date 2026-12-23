@@ -1,0 +1,50 @@
+/* Owner pages only */
+.ow .sa-brand { overflow-wrap:anywhere; white-space:normal; padding-right:40px; font-size:22px; }
+.ow-chips { display:flex; flex-wrap:wrap; gap:8px; }
+.ow-chips a { display:flex; align-items:center; min-height:44px; padding:0 20px; border-radius:999px; background:#EFEAD8; color:#1C3924; text-decoration:none; font-weight:500; font-size:14px; }
+.ow-chips a[aria-current] { background:#1C3924; color:#fff; }
+.ow-chart { display:flex; align-items:flex-end; gap:4px; height:180px; }
+.ow-chart div { flex:1; height:100%; display:flex; align-items:flex-end; }
+.ow-chart i { width:100%; min-height:2px; background:#1C3924; border-radius:8px 8px 0 0; }
+.ow-axis { display:flex; justify-content:space-between; margin-top:8px; font-size:12px; color:var(--sa-muted); }
+.ow-rows { list-style:none; }
+.ow-rows li { display:flex; gap:16px; padding:12px 0; border-top:1px solid #dcd5bd; font-size:14px; }
+.ow-rows li > :first-child { flex:1; }
+/* Dropdown: list matches the field width and scrolls when long */
+@supports (appearance:base-select) {
+  .ow .sa-field select::picker(select) { min-width:anchor-size(width); max-height:280px; overflow-y:auto; }
+  .ow .sa-field option::checkmark { display:none; }
+}
+@media (max-width:860px) {
+  .ow-chips { flex-wrap:nowrap; overflow-x:auto; }
+  .ow-chips a { flex:none; }
+}
+
+/* Polish: Poppins, soft depth, smooth motion */
+@view-transition { navigation:auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration:.25s; }
+.ow { --ease:cubic-bezier(.22,1,.36,1); background:#FAF5E4; -webkit-font-smoothing:antialiased; }
+.ow :is(button,input,select,textarea) { font-family:'Poppins',sans-serif; }
+.ow .sa-side { view-transition-name:side; }
+.ow .sa-head h1 { font-weight:600; font-size:32px; letter-spacing:-.03em; color:#1C3924; }
+.ow .sa-panel h2, .ow .sa-card h2 { font-weight:600; color:#1C3924; }
+.ow .num, .ow .ow-rows strong, .ow .sa-bars strong { font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+.ow :is(.sa-card,.sa-panel,.sa-table-wrap) { border-radius:28px; }
+.ow :is(.sa-btn,.sa-nav a,.ow-chips a,.sa-chips button,.sa-bars a,.sa-card,.sa-field input,.sa-field select,.sa-table tbody tr) { transition:background-color .25s var(--ease), color .25s var(--ease), border-color .25s var(--ease), box-shadow .25s var(--ease), transform .25s var(--ease); }
+.ow a.sa-card:hover { transform:translateY(-4px); box-shadow:0 14px 28px rgba(28,57,36,.12); }
+.ow :is(.sa-btn,.ow-chips a,.sa-chips button):active { transform:scale(.96); }
+.ow .ow-chips a:not([aria-current]):hover { background:#E3EDD9; }
+.ow .sa-bars i { background:#1C3924; transform-origin:left; animation:ow-wide .6s var(--ease) both; }
+.ow .ow-chart i { transform-origin:bottom; animation:ow-tall .6s var(--ease) both; transition:filter .2s; }
+.ow .ow-chart div:hover i { filter:brightness(.8); }
+@keyframes ow-wide { from { transform:scaleX(0); } }
+@keyframes ow-tall { from { transform:scaleY(0); } }
+@media (max-width:860px) { .ow .sa-head h1 { font-size:26px; } .ow .sa-side { view-transition-name:none; } }
+@media (prefers-reduced-motion:reduce) { @view-transition { navigation:none; } }
+
+/* Poppins for owner pages */
+.ow, .ow * { font-family:'Poppins',sans-serif !important; }
+
+/* Phone: Branches moves to the top bar, leaving five items below */
+.sa-user a.ow-top { display:none; }
+@media (max-width:860px) { .ow .sa-nav a[href$="/owner/branches"] { display:none; } .ow .sa-user a.ow-top { display:flex; } .ow-top svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; } }

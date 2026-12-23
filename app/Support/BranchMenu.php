@@ -29,6 +29,15 @@ class BranchMenu
         CASE WHEN b.price IS NOT NULL THEN b.discounted_price_10 ELSE COALESCE(b.discounted_price_10, m.discounted_price_10) END AS discounted_price_10,
         COALESCE(b.is_available, 1) AS branch_available";
 
+    /** SQL: whether the owner sells the item in this branch. Always true before the migration. */
+    public static function soldHere(): string
+    {
+        static $has = null;
+        $has ??= \Illuminate\Support\Facades\Schema::hasColumn('branch_menu_items', 'sold_here');
+
+        return $has ? 'COALESCE(b.sold_here, m.all_branches)' : '1';
+    }
+
     /**
      * Every master item of the business with this branch's values applied (hidden ones included),
      * for the admin Settings screen. Also returns the master values and the raw overrides.
@@ -48,7 +57,8 @@ class BranchMenu
                    m.discounted_price_20 AS master_d20, m.discounted_price_10 AS master_d10,
                    b.price AS o_price, b.discounted_price AS o_discounted_price,
                    b.discounted_price_20 AS o_d20, b.discounted_price_10 AS o_d10,
-                   (b.id IS NOT NULL) AS has_override
+                   (b.id IS NOT NULL) AS has_override,
+                   " . self::soldHere() . " AS sold_here_now
             FROM menu_items m
             LEFT JOIN branch_menu_items b ON b.menu_item_id = m.id AND b.branch_id = ?
             WHERE 1=1{$scope}
@@ -81,7 +91,7 @@ class BranchMenu
             SELECT " . self::EFFECTIVE . "
             FROM menu_items m
             LEFT JOIN branch_menu_items b ON b.menu_item_id = m.id AND b.branch_id = ?
-            WHERE m.is_active = 1 AND COALESCE(b.is_available, 1) = 1{$scope}{$idFilter}
+            WHERE m.is_active = 1 AND COALESCE(b.is_available, 1) = 1 AND " . self::soldHere() . " = 1{$scope}{$idFilter}
             ORDER BY price DESC, m.name ASC
         ", array_merge([$branchId], $bind));
     }

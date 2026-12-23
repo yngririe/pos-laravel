@@ -10,7 +10,7 @@ class MenuItem extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['business_id', 'name', 'price', 'discounted_price', 'discounted_price_20', 'discounted_price_10', 'category', 'image', 'is_active'];
+    protected $fillable = ['business_id', 'name', 'price', 'discounted_price', 'discounted_price_20', 'discounted_price_10', 'category', 'image', 'is_active', 'all_branches'];
 
     /**
      * Only the signed-in user's own business's items. Use it for every menu read on the
